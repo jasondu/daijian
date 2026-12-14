@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="./favicon.svg">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#302019">
+  <meta name="description" content="戴见 · 动态欣赏金色腕表与裸粉美甲，上传手饰照片，在手模或自己的手上试戴戒指和腕饰。">
+  <title>戴见 DAIJIAN · Aurum Nude</title>
+  <link rel="preload" as="image" href="assets/cover.jpg">
+  <link rel="preload" as="font" type="font/woff" href="assets/title.woff" crossorigin>
+  <link rel="preload" as="font" type="font/woff" href="assets/italic.woff" crossorigin>
+  <link rel="stylesheet" href="main.css">
+  <script defer src="player.js"></script>
+</head>
+<body>
+  <main id="look">
+    <header>
+      <button id="openMenu" class="icon" aria-label="镜头目录与播放设置" aria-haspopup="dialog">
+        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 8h22M1 15h15"/></svg>
+      </button>
+      <div class="brand" lang="en">DAIJIAN</div>
+      <button id="favorite" class="icon" aria-label="收藏套装" aria-pressed="false">
+        <svg width="25" height="25" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 22.3C10.9 20.4 2 14.1 2 8.5C2 2.1 9 .8 13 6C17 .8 24 2.1 24 8.5C24 14.1 15.1 20.4 13 22.3Z"/></svg>
+      </button>
+    </header>
+    <div id="stage" role="img" aria-label="手模佩戴金色腕表，舒展手指并缓缓翻腕，展示亮面裸粉色美甲">
+      <div id="film">
+        <video id="hand" width="780" height="1360" muted autoplay playsinline webkit-playsinline loop preload="auto"
+          poster="assets/cover.jpg" src="assets/aurum.mp4" disablepictureinpicture disableremoteplayback aria-hidden="true" tabindex="-1"></video>
+        <canvas id="frames" width="390" height="680" hidden></canvas>
+        <canvas id="dissolve" width="585" height="1020"></canvas>
+      </div>
+    </div>
+    <section id="controls" aria-label="套装展示">
+      <div id="playback">
+        <button id="pause" class="icon" aria-label="暂停播放">
+          <svg width="16" height="18" viewBox="0 0 16 18" fill="currentColor" stroke="none" aria-hidden="true">
+            <g class="pauseMark"><rect x="2" y="2" width="2.6" height="14" rx=".6"/><rect x="10.5" y="2" width="2.6" height="14" rx=".6"/></g>
+            <path class="playMark" d="M2.5 1.5L15 9 2.5 16.5Z"/>
+          </svg>
+        </button>
+        <div id="scrub" role="slider" tabindex="0" aria-label="镜头进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span><b></b></span><span><b></b></span><span><b></b></span><span><b></b></span><span><b></b></span>
+        </div>
+        <span class="counter" aria-hidden="true"><span id="current">01</span><span class="total"> / 05</span></span>
+      </div>
+      <div class="product">
+        <div class="line"><h1 lang="en">Aurum <em>Nude</em></h1><span class="price">$240</span></div>
+        <p>金色腕表 <span>/</span> 裸粉美甲</p>
+      </div>
+      <div id="views" role="group" aria-label="选择展示镜头">
+        <button data-view="0" aria-label="镜头一，金色腕表" aria-current="true"><img src="assets/view-1.jpg" alt="" draggable="false"></button>
+        <button data-view="1" aria-label="镜头二，裸粉指尖"><img src="assets/view-2.jpg" alt="" draggable="false"></button>
+        <button data-view="2" aria-label="镜头三，轻转手腕"><img src="assets/view-3.jpg" alt="" draggable="false"></button>
+        <button data-view="3" aria-label="镜头四，迎光舒展"><img src="assets/view-4.jpg" alt="" draggable="false"></button>
+        <button data-view="4" aria-label="镜头五，光泽特写"><img src="assets/view-5.jpg" alt="" draggable="false"></button>
+        <div class="selection"></div>
+      </div>
+      <div class="entry">
+        <button class="action" id="details" aria-haspopup="dialog">套装详情</button>
+        <a class="action" href="./try-on/" id="try"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="m7.6 4.8 2.7-3.1h3.4l2.7 3.1-4.4 5-4.4-5ZM8 4.8h8M8.6 8.3a7.1 7.1 0 1 0 6.8 0"/></svg>手饰试戴</a>
+      </div>
+    </section>
+  </main>
+  <div id="notice" role="status" aria-live="polite"></div>
+  <dialog id="spec" class="sheet" aria-labelledby="specName">
+    <div class="sheetBody">
+      <div class="grip"></div>
+      <div class="product">
+        <div class="line"><h2 id="specName" lang="en">Aurum <em>Nude</em></h2><span class="price">$240</span></div>
+        <p>金色腕表 <span>/</span> 裸粉美甲</p>
+      </div>
+      <dl>
+        <div><dt>腕表</dt><dd>金色圆形表盘</dd></div>
+        <div><dt>表带</dt><dd>金色链节表带</dd></div>
+        <div><dt>美甲</dt><dd>亮面裸粉色</dd></div>
+      </dl>
+      <button class="action" data-close>收起详情
+        <svg width="12" height="9" viewBox="0 0 12 9" aria-hidden="true"><path d="M1 2 6 7l5-5"/></svg>
+      </button>
+    </div>
+  </dialog>
+  <dialog id="menu" class="sheet" aria-labelledby="menuName">
+    <div class="sheetBody">
+      <div class="grip"></div>
+      <div class="menuTitle"><h2 id="menuName">镜头目录</h2>
+        <button class="icon" data-close aria-label="关闭目录"><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4 20 20M20 4 4 20"/></svg></button>
+      </div>
+      <nav id="chapters" aria-label="全部镜头"></nav>
+      <div id="speeds" role="group" aria-label="播放速度">
+        <span>播放速度</span>
+        <button data-rate=".75" aria-pressed="false">0.75×</button>
+        <button data-rate="1" aria-pressed="true">1×</button>
+        <button data-rate="1.25" aria-pressed="false">1.25×</button>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>

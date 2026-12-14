@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../favicon.svg">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5ebdd">
+<title>手饰拆层 · DAIJIAN</title>
+<link rel="stylesheet" href="../studio.css?v=split1">
+<link rel="stylesheet" href="../masters.css">
+<link rel="stylesheet" href="../layers.css">
+<script type="module" src="../layers.js?v=split1"></script>
+</head>
+<body>
+<article>
+ <div class="top">
+  <a href="../try-on/" class="icon" aria-label="返回试戴"><svg viewBox="0 0 24 24"><path d="m15 4-8 8 8 8"/></svg></a>
+  <span class="brand" lang="en">DAIJIAN</span>
+  <a href="../try-on/" class="back">试戴</a>
+ </div>
+ <figure>
+  <img id="photo" src="../assets/studio/stack-3104.jpg" width="3104" height="1337" alt="原始佩戴参考图">
+  <canvas id="board" hidden aria-label="当前图层合成效果"></canvas>
+  <figcaption id="source">参考图 · 3104 × 1337</figcaption>
+ </figure>
+ <div class="review" hidden id="review">
+  <button id="expand" aria-expanded="false" aria-controls="switches"><svg viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5"/></svg><span id="expandText">逐层查看</span></button>
+  <span id="count"></span><button id="all">全部摘下</button>
+ </div>
+ <div id="switches" hidden></div>
+ <section>
+  <p class="by" lang="en">NANO BANANA 3 &nbsp; / &nbsp; 4K</p>
+  <h1 id="title">手饰拆层</h1>
+  <p id="intro">裸手、手影和背景各一层。4 件腕饰、6 款戒指可分别摘戴，切换时保留原来的皮肤纹理。</p>
+  <ul id="rows">
+   <li><span class="thumb"><img src="../assets/studio/hand.webp" alt=""></span><b>裸手、手影与背景</b><span id="base">读取中</span></li>
+   <li><span class="thumb wrist"><img src="../assets/studio/stack-3104.jpg" alt=""></span><b>四件腕饰与尾戒</b><span id="wrist">读取中</span></li>
+   <li><span class="thumb rings"><img src="../assets/studio/stack-3104.jpg" alt=""></span><b>其余五款戒指</b><span id="rings">读取中</span></li>
+  </ul>
+  <div id="credentials" hidden>
+   <label for="token">Kie API Key</label>
+   <input type="password" id="token" placeholder="仅本次使用，不保存" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="300">
+   <div id="recovery" hidden>
+    <p id="recoveryText"></p>
+    <input id="task" placeholder="粘贴对应的 Kie Task ID" aria-label="Kie 任务编号" autocomplete="off">
+    <button class="link" id="bind">找回这组任务</button>
+   </div>
+   <p id="terms"></p>
+  </div>
+  <p id="feedback" role="status" aria-live="polite">正在读取进度…</p>
+  <button class="primary" id="go" hidden></button>
+  <button class="link" id="refresh">刷新进度</button>
+  <button class="link" id="revert" hidden>切回本地预览，保留已拆图层</button>
+  <details id="replace" hidden>
+   <summary>单独重做一组</summary>
+   <p>仅在图层缺失、错位或粘连时使用。重做会替换该组并按 Kie 返回的层数重新计费。</p>
+   <div id="retries"></div>
+  </details>
+ </section>
+</article>
+</body></html>

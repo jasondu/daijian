@@ -1,0 +1,52 @@
+#rail #jAdd .tile{border:1px dashed color-mix(in srgb,var(--soft) 60%,transparent);background:transparent}
+#jAdd svg{width:27px;height:27px;stroke-width:1.2}
+#jAdd.has-job .tile:after{content:"";position:absolute;right:8px;top:8px;width:7px;height:7px;border-radius:50%;background:#bb7935}
+#rail button span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#rail button.mine .tile:before{content:"";width:4px;height:4px;border-radius:50%;background:#a47848;position:absolute;bottom:6px;left:calc(50% - 2px)}
+#jEdit{margin-left:auto;margin-right:15px}
+#jewel{scrollbar-width:none;max-height:96dvh}
+#jewel .sheet{padding-top:12px;padding-bottom:max(20px,env(safe-area-inset-bottom));font-size:.95rem}
+#jewel .dialogTop{margin-bottom:6px}
+.jRow{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--soft);font-size:.86rem}
+.jRow button,#jRemove{text-decoration:underline;text-underline-offset:4px;min-height:39px;flex:none;color:var(--ink)}
+#jPicture{display:grid;place-items:center;background:var(--tint);border-radius:14px;overflow:hidden}
+#jBox,#jHand{touch-action:none;user-select:none;-webkit-user-select:none;display:block;cursor:move}
+#jBox{max-height:clamp(165px,32svh,320px);width:auto;max-width:100%;height:auto}
+#jHand{border-radius:14px;width:100%;height:auto}
+#jChoices,#jSlots{display:flex;gap:7px;overflow:auto;scrollbar-width:none}
+#jChoices:not(:empty){padding-block:3px 9px}
+#jChoices button,#jSlots button{white-space:nowrap;min-height:40px;border:1px solid var(--rule);padding:0 12px;border-radius:13px;color:var(--soft);font-size:.89rem;flex:none}
+#jSlots button{flex:1;padding:0 3px}
+#jewel :is(#jChoices,#jSlots) button[aria-pressed=true]{background:var(--ink);color:var(--inv)}
+#jTypes{margin:12px 0 10px}
+#jScan{font-size:.9rem;width:100%;border:1px solid var(--rule);border-radius:24px;min-height:41px}
+#jScan svg{width:18px}
+#jewel input{font:inherit;color:var(--ink);accent-color:var(--ink)}
+#jewel input:not([type=range]){font-size:16px;min-height:42px;min-width:0;flex:1;display:block;border-radius:10px;border:1px solid var(--rule);background:var(--tint);padding:9px 12px}
+#jNameLabel,#jPreview label{display:flex;align-items:center;font-size:.9rem;gap:16px}
+#jNameLabel{margin-top:16px}
+#jName{width:100%}
+#jPreview label{min-height:40px}
+#jPreview input{min-width:0;flex:1}
+#jToken,#jTask{width:100%;margin:6px 0}
+#jPay{margin-top:14px}
+#jewel .note{margin:7px 0;color:var(--soft);font-size:.86rem}
+#jMessage:not(:empty){font-size:.89rem;color:var(--soft);margin:12px 0;overflow-wrap:anywhere}
+#jMessage[data-error=true]{color:#a03b1f}
+.night #jMessage[data-error=true]{color:#ffa695}
+.jActions{display:flex;align-items:center;gap:10px;margin-top:18px}
+#jSecondary{width:38%;height:var(--btn);min-height:44px;border:1px solid var(--rule);border-radius:44px;font-size:.92rem}
+#jAction{font-size:.97rem}
+#jRemove{display:block;margin:11px auto 0;color:var(--soft);font-size:.875rem}
+#jPhases p{border-bottom:1px solid var(--rule);display:flex;min-height:50px;align-items:center;color:var(--soft);font-size:.94rem}
+#jPhases p:before{content:"";width:14px;height:14px;display:grid;place-items:center;margin-right:12px;border-radius:50%;border:1px solid var(--rule)}
+#jPhases p.done:before{content:"✓";background:var(--ink);color:var(--inv);font-size:10px}
+#jPhases p.now{color:var(--ink)}
+#jPhases p.now:before{border-color:var(--ink);border-right-color:transparent;animation:jspin 1.2s linear infinite}
+@keyframes jspin{to{transform:rotate(360deg)}}
+#jErase[aria-pressed=true]{font-weight:600;color:var(--ink)}
+#jPicture{background:repeating-conic-gradient(var(--tint) 0 25%,transparent 0 50%) 0 0/22px 22px}
+@media(max-width:400px){.summary .label{gap:4px 8px;min-width:0;flex-wrap:wrap}.summary h2{font-size:1.06rem;max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#inspect{flex:none}.jRow{font-size:.82rem}}
+@media(max-height:730px){#jBox{max-height:24svh}#jewel .sheet{padding:10px 18px max(14px,env(safe-area-inset-bottom))}#jNameLabel,.jActions{margin-top:10px}#jTypes{margin-top:6px}#jewel .dialogTop{margin-bottom:0}}
+
+#jBackup{font-size:.9rem;min-height:38px;text-decoration:underline;text-underline-offset:4px;color:var(--ink)}

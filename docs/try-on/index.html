@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../favicon.svg">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#eee1ce">
+<title>手饰试戴 · 戴见 DAIJIAN</title>
+<link rel="preload" href="../assets/studio/hand.webp" as="image">
+<link rel="preload" href="../assets/studio/stack-3104.jpg" as="image">
+<link rel="stylesheet" href="../studio.css?v=split1">
+<link rel="stylesheet" href="../jewels.css?v=save2">
+<script type="module" src="../studio.js?v=scan3"></script>
+</head>
+<body>
+<main>
+  <header>
+   <a class="icon" href="../" aria-label="返回动态展示"><svg viewBox="0 0 24 24"><path d="m15 4-8 8 8 8"/></svg></a>
+   <span class="brand" lang="en">DAIJIAN</span>
+   <button id="light" class="icon" aria-label="切换到夜景">
+    <svg viewBox="0 0 24 24" class="sun"><circle cx="12" cy="12" r="4.4"/><path d="M12 1.6v2.6M12 20v2.5M1.6 12h2.6M20 12h2.5M4.6 4.6l1.9 1.9m11 11 1.9 1.9M4.6 19.4l1.9-1.9m11-11 1.9-1.9"/></svg>
+    <svg viewBox="0 0 24 24" class="moon"><path d="M20.6 14.4A9 9 0 0 1 9.6 3.3a9 9 0 1 0 11 11.1Z"/></svg>
+   </button>
+  </header>
+  <section id="theatre" aria-label="叠戴预览">
+    <canvas id="preview" width="1260" height="900" aria-label="模特佩戴所选手饰的效果"></canvas>
+    <div id="hits"></div>
+    <div class="sceneName"><h1>手饰试戴</h1><p id="caption">点选下方饰品，自由叠戴</p></div>
+    <div class="tools">
+      <a id="quality" href="../layers/" aria-label="管理 Nano Banana 3 拆层">图层</a>
+      <button id="zoom" class="icon" aria-label="放大查看"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="M16 16l5 5M7 10.5h7" /><path id="plus" d="M10.5 7v7"/></svg></button>
+    </div>
+  </section>
+  <section id="panel">
+    <div class="summary">
+      <div class="label"><h2 id="focusName">自由叠戴</h2><span id="count" aria-live="polite">已佩戴 0 件</span></div>
+      <button id="inspect" hidden>查看细节<svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
+    <div class="categories">
+      <nav aria-label="饰品分类"><button data-kind="all" aria-pressed="true">全部</button><button data-kind="bracelet" aria-pressed="false">腕饰</button><button data-kind="ring" aria-pressed="false">戒指</button></nav>
+      <button id="toggleAll">全部试戴</button>
+    </div>
+    <div id="rail" aria-label="选择手饰"><button id="jAdd" aria-label="添加手饰照片"><span class="tile"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg></span><span>添加手饰</span></button></div>
+    <div class="actions">
+      <button class="primary" id="personal"><svg viewBox="0 0 24 24"><path d="M10 3q0 9 8 9-8 0-8 9 0-9-8-9 8 0 8-9ZM19 2v6M16 5h6M19 16v5m-2.5-2.5h5"/></svg>用我的手试戴</button>
+      <button disabled id="save" class="icon" aria-label="保存搭配图"><svg viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M4 15v5q0 1 1 1h14q1 0 1-1v-5"/></svg></button>
+    </div>
+  </section>
+  <section id="detail" hidden>
+    <div class="detailTop"><button id="out">返回搭配</button><button id="jEdit" hidden>编辑手饰</button><span id="pager"></span></div>
+    <h2 id="detailTitle"></h2><p id="sub"></p>
+    <div class="detailButtons"><button class="icon" id="previous" aria-label="上一件"><svg viewBox="0 0 24 24"><path d="m15 4-8 8 8 8"/></svg></button><button id="wear" class="primary"></button><button class="icon" id="next" aria-label="下一件"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></div>
+  </section>
+</main>
+<input type="file" id="jFile" hidden accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif" aria-label="上传手饰照片">
+<dialog id="jewel" aria-labelledby="jTitle">
+ <div class="sheet">
+  <div class="dialogTop">
+    <h2 id="jTitle">添加手饰</h2>
+    <button class="icon" id="jClose" aria-label="关闭添加手饰"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg></button>
+  </div>
+  <div id="jSelect">
+   <div class="jRow"><span id="jMethod">框选一件手饰</span><button id="jPick">换张照片</button></div>
+   <div id="jPicture"><canvas id="jBox" aria-label="点选饰品，拖动选框或四角调整范围"></canvas></div>
+   <div class="jRow"><span>拖动框选，拉动四角微调</span><button id="jReset">整张图</button></div>
+   <div id="jChoices" aria-label="照片中的饰品"></div>
+   <button id="jScan"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M12 6q0 6 6 6-6 0-6 6 0-6-6-6 6 0 6-6Z"/></svg>AI 识别图中饰品</button>
+  </div>
+  <div id="jPreview" hidden>
+   <div class="jRow"><span id="jOrigin"></span><button id="jRestore">还原位置</button></div>
+   <canvas id="jHand" width="1060" height="570" aria-label="拖动调整佩戴位置"></canvas>
+   <div class="jRow"><span id="jHint">拖动饰品，微调位置</span><button id="jErase" aria-pressed="false">擦除杂边</button></div>
+   <label id="jCutLabel">去底<input type="range" id="jCut" min="0" max="110" value="23"></label>
+   <label>大小<input type="range" id="jScale" min="30" max="200" value="100"></label>
+   <label>旋转<input type="range" id="jAngle" min="-180" max="180" value="0"></label>
+  </div>
+  <div id="jWhere">
+    <div id="jTypes" class="modes"><button data-jtype="ring">戒指</button><button data-jtype="bracelet">腕饰</button></div>
+    <div id="jSlots" aria-label="佩戴位置"></div>
+    <label id="jNameLabel">名称<input id="jName" maxlength="8" autocomplete="off" placeholder="给这件手饰取个名字"></label>
+  </div>
+  <div id="jProgress" hidden>
+   <div id="jPhases"><p>上传佩戴素材</p><p>生成 4K 佩戴图</p><p>分离饰品与阴影</p><p>检查透明图层</p></div>
+   <label class="token" id="jRecover" hidden>Kie 任务编号<input id="jTask" autocomplete="off"></label>
+  </div>
+  <div id="jPay" hidden>
+   <label class="token" id="jTokenLabel">Kie API Key<input id="jToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="仅用于本次操作，不保存"></label>
+   <p id="jTerms" class="note"></p>
+  </div>
+  <p class="note" id="localNote">手饰保存在当前浏览器，清除网站数据会移除记录。</p>
+  <p id="jMessage" role="status" aria-live="polite"></p>
+  <a id="jBackup" hidden download="DAIJIAN-手饰.png">下载这件手饰的透明图</a>
+  <div class="jActions">
+   <button id="jSecondary"></button>
+   <button class="primary" id="jAction">AI 佩戴 · 4K</button>
+  </div>
+  <button id="jRemove" hidden>从我的手饰中删除</button>
+ </div>
+</dialog>
+<dialog id="exportSheet" aria-labelledby="exportTitle">
+ <div class="sheet">
+  <div class="dialogTop"><h2 id="exportTitle">保存搭配图</h2><button class="icon" id="exportClose" aria-label="关闭保存窗口"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg></button></div>
+  <p class="model" id="exportInfo"></p>
+  <img id="exportPhoto" hidden alt="当前搭配的高清原图">
+  <p class="note" id="exportStatus" role="status"></p>
+  <a id="exportLink" class="primary" hidden download>下载 PNG 原图</a>
+ </div>
+</dialog>
+<dialog id="ai" aria-labelledby="aiTitle">
+ <div class="sheet">
+  <div class="dialogTop"><h2 id="aiTitle">用我的手试戴</h2><button class="icon" data-close aria-label="关闭"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg></button></div>
+  <p class="model">Nano Banana 3</p>
+  <div id="inputs">
+    <div class="pair">
+      <div><div class="sample"><img alt="当前搭配" id="ref"></div><p id="num"></p></div>
+      <div><label class="sample add" id="picker"><input id="photo" type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/heif"><span>＋<small>上传手照</small></span><img alt="手部照片预览" id="original" hidden></label><p id="uploadLabel">露出手腕与指尖</p></div>
+    </div>
+    <p id="lastLook"></p>
+    <div class="modes"><button id="myMode" aria-pressed="true">我的手照</button><button id="polishMode" aria-pressed="false">精修模特图</button></div>
+    <label class="token" id="tokenRow">Kie API Key<input id="token" type="password" spellcheck="false" autocomplete="off" placeholder="仅在当前页面使用"></label>
+    <p class="note" id="consent">点击生成后，手照与搭配参考图将发送至 Kie.ai，消耗你的账户额度。</p>
+  </div>
+  <div id="rendered" hidden><img id="finalPic" alt="生成的试戴图" referrerpolicy="no-referrer"><a id="openResult" target="_blank" rel="noreferrer">打开原图并保存</a></div>
+  <p id="status" role="status"></p><button id="resetTask" hidden>移除此查询记录</button>
+  <button id="generate" class="primary">生成试戴图</button>
+ </div>
+</dialog>
+<div role="status" id="tip"></div>
+</body></html>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../favicon.svg">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5ebdd">
+<title>4K 试戴图 · DAIJIAN</title>
+<link rel="stylesheet" href="../studio.css">
+<link rel="stylesheet" href="../masters.css">
+<script type="module" src="../masters.js?v=3104"></script>
+</head>
+<body>
+<article>
+  <div class="top">
+    <a href="../try-on/" class="icon" aria-label="返回试戴"><svg viewBox="0 0 24 24"><path d="m15 4-8 8 8 8"/></svg></a>
+    <span class="brand">DAIJIAN</span>
+    <span class="number">4K</span>
+  </div>
+  <figure>
+    <img id="cover" src="../assets/studio/stack-3104.jpg" width="3104" height="1337" alt="全套手饰佩戴图">
+    <figcaption id="resolution">参考图 · 3104 × 1337</figcaption>
+  </figure>
+  <section>
+    <p class="by">NANO BANANA 3</p>
+    <h1 id="heading">生成 4K 试戴图</h1>
+    <p id="explain">保留手势与构图，提升戒圈、钻石和皮肤纹理的清晰度。两张图生成后会自动用于普通试戴。</p>
+    <ul>
+      <li><img src="../assets/studio/hand.webp" alt=""><span>裸手底图</span><span id="hand">读取中…</span><a id="handLink" hidden download="DAIJIAN-hand-4K.png" >保存</a></li>
+      <li><img src="../assets/studio/stack-3104.jpg" alt=""><span>全套佩戴图</span><span id="stack">读取中…</span><a id="stackLink" hidden download="DAIJIAN-stack-4K.png" >保存</a></li>
+    </ul>
+    <div id="entry" hidden>
+      <label for="token">Kie.ai API Key</label>
+      <input id="token" type="password" maxlength="300" placeholder="粘贴密钥，仅本次使用" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off">
+      <div id="recovery" hidden>
+        <p>上次提交未收到确认。请先查 Kie 的任务记录，有编号可继续查询。</p>
+        <label id="recoverHand" hidden>裸手图任务编号<input id="handJob" autocomplete="off"></label>
+        <label id="recoverStack" hidden>佩戴图任务编号<input id="stackJob" autocomplete="off"></label>
+        <label><input id="checked" type="checkbox">已确认没有对应任务，允许重新提交</label>
+      </div>
+      <p id="terms"></p>
+    </div>
+    <p id="feedback" role="status" aria-live="polite"></p>
+    <button class="primary" id="start" disabled>正在读取…</button>
+    <a class="primary" id="try" href="../try-on/?quality=4k" hidden>进入 4K 试戴<svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+    <button id="refresh" hidden>刷新进度</button>
+  </section>
+</article>
+</body></html>

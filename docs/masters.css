@@ -1,0 +1,26 @@
+body{min-height:100dvh;background:#e8dbca}
+article{width:min(100%,520px);min-height:100dvh;margin:auto;background:var(--bg);padding-bottom:var(--safe)}
+.top{padding:max(8px,env(safe-area-inset-top)) 18px 6px;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center}
+.brand{text-align:center}
+.number{justify-self:end;letter-spacing:.12em;font:400 15px DM,serif;padding-right:10px}
+figure{position:relative;margin:0}
+figure img{display:block;width:100%;height:auto}
+figcaption{position:absolute;top:10px;right:14px;letter-spacing:.04em;font-size:.73rem;color:#fff6eb;text-shadow:0 1px 4px #45281285}
+section{padding:clamp(19px,3svh,32px) clamp(22px,6vw,34px) 0}
+.by{letter-spacing:.19em;color:#865a36;font-size:.69rem}
+h1{font:400 clamp(1.45rem,6.1vw,1.85rem)/1.45 'Songti SC',STSong,serif;letter-spacing:.045em;margin:4px 0 5px}
+p{font-size:.875rem;line-height:1.65;color:var(--soft)}
+ul{padding:0;margin:18px 0 20px;border-top:1px solid var(--rule)}
+li{border-bottom:1px solid var(--rule);display:flex;gap:10px;align-items:center;font-size:.89rem;padding:9px 0}
+li img{width:61px;height:36px;object-fit:cover;border-radius:4px}
+li span:nth-of-type(2){margin-left:auto;color:var(--soft);font-size:.78rem;text-align:right}
+li a,#refresh{text-decoration:underline;text-underline-offset:3px;font-size:.84rem;min-height:36px}
+label{font-size:.9rem;display:block}
+#token,#recovery input:not([type=checkbox]){padding:12px 14px;background:#fffaf145;border-radius:9px;border:1px solid #88664f66;font:inherit;width:100%;margin:6px 0 10px}
+input:focus{outline:1px solid #704829}
+#terms,#feedback,#recovery p{font-size:.8rem}
+#recovery{padding:9px 0}#recovery label{margin:6px 0}
+#feedback:not(:empty){margin:12px 0;color:#7d3c16}
+.primary{width:100%;margin-top:16px;min-height:49px}
+#refresh{width:100%;margin-top:9px}
+@media(max-height:750px){figure img{height:clamp(97px,18svh,140px);object-fit:cover;object-position:50% 64%}ul{margin:12px 0}li{padding:6px 0}section{padding-top:14px}.primary{margin-top:12px}}
