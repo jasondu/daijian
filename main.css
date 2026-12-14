@@ -44,8 +44,8 @@ header button{pointer-events:auto}
 @keyframes heart {0%{transform:scale(.68)}45%{transform:scale(1.25)}100%{transform:scale(1)}}
 #stage{position:relative;flex:1;min-height:0;margin-bottom:-22px;touch-action:pinch-zoom}
 #film{
-  pointer-events:none;position:absolute;top:56%;width:100%;left:50%;aspect-ratio:9/16;
-  transform:translate(-50%,-40.76%);background:center/100% 100% no-repeat url(assets/cover.jpg?v=film1);
+  pointer-events:none;position:absolute;top:60%;width:100%;left:50%;aspect-ratio:390/680;
+  transform:translate(-50%,-40.76%);background:center/100% 100% no-repeat url(assets/cover.jpg);
   -webkit-mask-image:linear-gradient(transparent,#000 9%,#000 82%,transparent 100%);
   mask-image:linear-gradient(transparent,#000 9%,#000 82%,transparent 100%);
 }
@@ -129,17 +129,6 @@ dt{font-size:.875rem;color:var(--muted)}
   .icon:hover{opacity:.78}
   .action:hover{background:#fff8ec}
   #chapters button:hover{color:#e8c799}
-}
-@media (aspect-ratio < 1/1){
-  #controls::before{
-    content:"";position:absolute;inset:-47px 50% 0;width:100vw;transform:translateX(-50%);
-    background:linear-gradient(transparent,#25171044 42px,#24150fbd 110px,#221611 193px);
-    z-index:-1;pointer-events:none;
-  }
-  #look::before{
-    content:"";position:absolute;inset:0 0 auto;height:calc(var(--navtop) + 70px);
-    z-index:2;pointer-events:none;background:linear-gradient(#28170f80,transparent);
-  }
 }
 @media (max-height:740px){
   :root{--inset:max(3.7svh,calc(env(safe-area-inset-bottom,0px) + 8px));--navtop:max(2svh,env(safe-area-inset-top,0px))}
