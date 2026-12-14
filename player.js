@@ -7,10 +7,11 @@
  const menu = $('menu'), details = $('spec'), viewBar = $('views'), seekBar = $('scrub');
  const thumbs = [...viewBar.querySelectorAll('button')];
  const fills = [...seekBar.querySelectorAll('b')];
- const names = ['金色腕表','裸粉指尖','轻转手腕','迎光舒展','光泽特写'];
- const stops = [0, 2.4, 4.5, 6.9, 278/30, 363/30];
- // The return pass drops both duplicate endpoints so the wrists never pause at the loop seam.
- const end = stops[5], duration = 2 * end;
+ const names = ['金色腕表','裸粉指尖','轻转手腕','迎光舒展','表盘特写'];
+ const stops = [0, 2, 4, 6, 8, 10];
+ // A full turn already loops seamlessly. Every frame appears only once.
+ const duration = stops[5], end = duration - 1/30;
+ const fps = 12, frameCount = duration * fps;
  const clamp = (x,max) => Math.min(max,Math.max(0,x));
  const digits = n => String(n).padStart(2,'0');
  const read = key => {try{return localStorage.getItem('daijian.aurum.'+key)}catch{return null}};
@@ -29,7 +30,7 @@
  let useFrames=false, lastFrame=-1, pendingSeek=null, fraction=-1;
  let fadeAnimation, fadeTimer, noticeTimer;
  const atlas=new Map();
- const timeAt=p=>p>end ? duration-p : p;
+ const timeAt=p=>clamp(p,end);
  const segment=t=>t<stops[1]?0:t<stops[2]?1:t<stops[3]?2:t<stops[4]?3:4;
  const piecewise=(t,i=segment(t))=>i+clamp((t-stops[i])/(stops[i+1]-stops[i]),1);
  function paintTrack(t) {
@@ -62,40 +63,39 @@
    $('notice').classList.add('visible');
    noticeTimer=setTimeout(()=>$('notice').classList.remove('visible'),1450);
  }
- // These sheets hold real frames from the same hand footage. Only fetch them when
+ // These sheets are sampled from the rendered loop. Only fetch them when
  // inline video is blocked, unavailable, or unable to progress.
  function getAtlas(n) {
-   if(n<0||n>12) return;
+   n=(n+duration)%duration;
    if(!atlas.has(n)){
      const image=new Image();
-     image.src='assets/motion/'+digits(n)+'.webp';
+     image.src='assets/motion/'+digits(n)+'.webp?v=film1';
      image.onerror=()=>{atlas.delete(n);};
      atlas.set(n,image);
    }
    return atlas.get(n);
  }
  function drawFrame(t) {
-   const f=clamp(Math.round(t*12),144), n=Math.floor(f/12);
+   const f=clamp(Math.floor(t*fps),frameCount-1), n=Math.floor(f/fps);
    if(f===lastFrame) return;
    const img=getAtlas(n);
    getAtlas(n+1);
    getAtlas(n-1);
    if(!img.complete || !img.naturalWidth) return;
-   const slot=f%12;
-   ctx.drawImage(img,(slot%4)*390,Math.floor(slot/4)*680,390,680,0,0,390,680);
+   const slot=f%fps, {width:w,height:h}=frames;
+   ctx.drawImage(img,(slot%4)*w,Math.floor(slot/4)*h,w,h,0,0,w,h);
    frames.hidden=false;
    lastFrame=f;
-   for(const key of atlas.keys()) if(Math.abs(n-key)>2) atlas.delete(key);
+   for(const key of atlas.keys()) if(Math.min(Math.abs(n-key),duration-Math.abs(n-key))>2) atlas.delete(key);
  }
  function switchToFrames(){
    if(useFrames||!playing||document.hidden||scrubbing) return;
    useFrames=true;
    lastTick=performance.now();
-   film.pause();
    drawFrame(timeAt(phase));
  }
  function tryPlay(){
-   if(!playing||document.hidden||useFrames||scrubbing) return;
+   if(!playing||document.hidden||scrubbing||film.error) return;
    lastAdvance=performance.now();
    film.muted=true;
    const promise=film.play();
@@ -152,6 +152,7 @@
    paintTrack(phase);
    if(useFrames){
      drawFrame(phase);
+     if(smooth)tryPlay();
      finishFade();
    } else {
      lastAdvance=performance.now();
@@ -167,6 +168,19 @@
    seek(stops[i],true);
  }
  function relative(amount){selectIndex(active+amount)}
+ // Keep the decoder alive during slow starts. Hide the preview only after
+ // playback actually starts, including a gesture after blocked autoplay.
+ film.addEventListener('playing',()=>{
+   if(!useFrames||scrubbing||!playing||document.hidden)return;
+   if(Math.abs(film.currentTime-phase)>.12)film.currentTime=phase;
+   previous=-1;
+   lastAdvance=performance.now();
+   pendingSeek=null;
+   useFrames=false;
+   frames.hidden=true;
+   lastFrame=-1;
+   atlas.clear();
+ });
  film.addEventListener('loadedmetadata',()=>{
    if(pendingSeek!==null&&!useFrames){film.currentTime=pendingSeek;pendingSeek=null}
  });
