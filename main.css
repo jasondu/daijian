@@ -185,3 +185,8 @@ dt{font-size:.875rem;color:var(--muted)}
 .entry #try{display:flex;justify-content:center;align-items:center;text-decoration:none;gap:9px}
 .entry #try svg{position:static}
 .entry #details:hover{background:#fff7e919}
+.entry{grid-template-columns:.84fr 1fr 1fr;gap:7px}
+.entry #neck,.entry #try{display:flex;align-items:center;justify-content:center;text-decoration:none;gap:4px}
+.entry #neck svg{position:static}
+.entry .action{font-size:clamp(12px,3.5vw,15px);letter-spacing:.025em}
+@media(max-width:360px){.entry .action svg{display:none}}

@@ -1,0 +1,30 @@
+body{background:#231713}
+main{margin:auto;max-width:550px;background:var(--bg)}
+header{color:white;text-shadow:0 1px 9px #31150855}
+#stage{position:relative;flex:1;min-height:0;overflow:hidden;background:#b88c64}
+#stage:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#2e1b1175,transparent 25%,transparent 76%,#190f0944)}
+#photo{width:100%;height:100%;object-fit:cover;touch-action:none;cursor:move}
+.bar{position:absolute;bottom:12px;left:var(--pad);right:var(--pad);display:flex;gap:8px;z-index:1}
+.bar button{background:#21140c55;color:white;backdrop-filter:blur(12px);border:1px solid #ffffff50;border-radius:30px;min-height:38px;padding:0 14px;font-size:13px}
+#zoomIn{margin-left:auto;width:38px;padding:0}
+#panel{padding-top:12px;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.summary a,.adjust,dialog button{font-size:14px}
+.categories{margin:0 0 10px;height:39px}
+.actions{margin-top:8px}
+.adjust,label{display:flex;align-items:center;gap:12px;height:44px}
+input[type=range]{flex:1;min-width:0;accent-color:var(--ink)}
+#adjust{height:100%}
+dialog{background:var(--bg);color:var(--ink);border:none;border-radius:24px 24px 0 0;margin:auto auto 0;width:min(100%,550px);max-width:100%;padding:20px var(--pad) max(24px,env(safe-area-inset-bottom));max-height:92dvh}
+dialog::backdrop{background:#180a0455}
+#edit::backdrop{background:none}
+dialog p{font-size:14px;color:var(--soft);margin:10px 0}
+dialog button{min-height:38px}
+#source,#sample{display:block;max-width:100%;margin:0 auto;max-height:32dvh;touch-action:none}
+#sample{background:#d2b59b;max-height:15dvh;border-radius:12px}
+#output{display:block;width:100%;height:auto;max-height:67dvh;object-fit:contain;margin:12px 0}
+#download{display:flex}
+select,#token{color:inherit;background:var(--tint);border:1px solid var(--rule);padding:9px;border-radius:9px;font-size:16px}
+#token{width:100%}
+#tip{white-space:normal;width:max-content;max-width:90%}
+@media(max-height:700px){#panel{padding-top:5px;padding-bottom:10px}.categories{height:34px;margin-bottom:4px}.actions{margin-top:2px}.adjust{height:36px}#rail .tile{height:56px}}
+#edit::backdrop{backdrop-filter:none}
