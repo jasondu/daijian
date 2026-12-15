@@ -11,7 +11,7 @@ const handlers = new Map([
   ['/api/masters',handleMasters],['/api/try-on',handleTryOn]
 ])
 
-function remote(address, options={}) {
+export function remote(address, options={}) {
   const url=new URL(address)
   const auth=new Headers(options.headers).has('Authorization')
   if(url.protocol!=='https:' || url.username || url.password ||

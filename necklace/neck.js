@@ -1,7 +1,8 @@
 import {drawChain} from './chain.js'
 import {canvas,decode,crop,cutLocal,blob,clamp} from '../jewel-image.js'
 import {localStore} from '../local-store.js'
-import {service} from '../services.js'
+import {remote,service} from '../services.js?v=neck-layers'
+import {advance,progress,root,removeLayers} from './layers.js'
 const $=id=>document.getElementById(id)
 const model=new Image(),photo=$('photo'),g=photo.getContext('2d')
 const size=1254,layer=canvas(size,size),ctx=layer.getContext('2d')
@@ -17,14 +18,25 @@ function background(){
  g.fillStyle='#f4e6d3';g.fillRect(0,0,size,size)
  g.drawImage(base,(w-s)/2,(h-s)/2,s,s,0,0,size,size)
 }
+function paint(item){
+ if(item.layerId){
+  g.save()
+  g.translate(627+item.x,485+item.y)
+  g.rotate(item.angle*Math.PI/180)
+  g.scale(item.scale/100,item.scale/100)
+  g.translate(-627,-485+(item.length-50)*3)
+  if(item.shade)g.drawImage(item.shadow,0,0)
+  g.drawImage(item.metal,0,0);g.restore()
+  return
+ }
+ ctx.clearRect(0,0,size,size);drawChain(ctx,item)
+ g.save();g.shadowColor='#3e170997';g.shadowOffsetY=6;g.shadowOffsetX=2;g.shadowBlur=6
+ g.drawImage(layer,0,0);g.restore()
+}
 function render(){
  if(!base.width)return
  background()
- for(const item of worn){
-  ctx.clearRect(0,0,size,size);drawChain(ctx,item)
-  g.save();g.shadowColor='#3e170997';g.shadowOffsetY=6;g.shadowOffsetX=2;g.shadowBlur=6
-  g.drawImage(layer,0,0);g.restore()
- }
+ for(const item of worn)paint(item)
  if(document.body.classList.contains('night')){
   g.fillStyle='#39153655';g.fillRect(0,0,size,size)
  }
@@ -86,7 +98,10 @@ photo.onpointermove=e=>{
 const knobs=['x','y','scale','angle']
 function controls(){
  knobs.forEach(k=>$(k).value=current[k])
- $('chosen').value=entries.indexOf(current);sync()
+ $('chosen').value=entries.indexOf(current)
+ $('layerTools').hidden=!current.layerId
+ $('shade').textContent=current.shade?'隐藏阴影':'显示阴影'
+ sync()
 }
 knobs.forEach(k=>$(k).oninput=e=>{current[k]=+e.target.value;render()})
 $('adjust').onclick=()=>{
@@ -99,7 +114,7 @@ $('remove').onclick=()=>{$('edit').close();drop(current)}
 $('erase').onclick=async()=>{
  const item=current
  if(!item.key||!confirm('从本机删除这条项链？'))return
- try{await localStore.delete(item.key)}catch{alert('本机删除失败');return}
+ try{if(item.layerId)await removeLayers(localStore,item.layerId);else await localStore.delete(item.key)}catch{alert('本机删除失败');return}
  item.btn.remove();entries.splice(entries.indexOf(item),1);$('edit').close();drop(item)
 }
 $('portrait').onclick=()=>$('person').click()
@@ -170,70 +185,137 @@ function result(url){
 }
 $('result').onclose=()=>{if($('output').src.startsWith('blob:'))URL.revokeObjectURL($('output').src)}
 $('save').onclick=async()=>{try{result(URL.createObjectURL(await blob(photo)))}catch(e){tip(e.message)}}
-let task='',busy=false
-try{task=localStorage.getItem('daijian.neck.task')||''}catch{}
-function setTask(value){
- task=value
- try{localStorage.setItem('daijian.neck.task',task)}catch{}
- updateTask()
+let busy=false,active=null,reference=null
+const descriptions={gold:'fine yellow gold chain with one round ivory pearl pendant',pearl:'short strand of small ivory pearls',jade:'yellow gold chain with a round emerald pendant',diamond:'white gold necklace with a single diamond solitaire'}
+async function checkLayer(file,part){
+ const im=await decode(file)
+ if(part==='base')return
+ const c=canvas(256,256),p=c.getContext('2d')
+ p.drawImage(im,0,0,256,256)
+ const d=p.getImageData(0,0,256,256).data
+ let clear=0,ink=0
+ for(let i=3;i<d.length;i+=4){if(d[i]<6)clear++;if(d[i]>12)ink++}
+ if(clear<32768||ink<10)throw Error('图层为空或背景不透明，请检查 Kie 结果。')
 }
-function updateTask(){
- $('ai').textContent=task?'继续查询试戴图':'✧　AI 试戴 · 4K'
- $('forget').hidden=!task;$('forget').disabled=busy
- $('submit').disabled=busy
- $('submit').textContent=busy?'处理中…':task?'继续查询':'确认生成'
- $('consent').textContent=task?'输入原 Kie 密钥继续查询，不会重新提交。':'将当前颈部照片和搭配预览发送到 Kie.ai，使用 Nano Banana 3 生成 4K 试戴图，消耗账户额度。请只使用有权上传的照片。密钥仅用于本次操作。'
+async function readLayer(id,part,limit=size){
+ const record=await localStore.get(root+id+'/'+part)
+ if(!record)throw Error('未找到本机图层。')
+ const im=await decode(new Blob([record.body]))
+ return crop(im,undefined,limit)
 }
-$('ai').onclick=()=>{
- if(!task&&!current)return tip('请先选择一条项链')
- if(!task&&worn.size>9)return tip('AI 单次最多支持 9 条项链')
+async function install(id){
+ const found=entries.find(a=>a.layerId===id)
+ if(found)return found
+ const info=await (await localStore.get(root+id+'/meta')).json()
+ const metal=await readLayer(id,'metal'),shadow=await readLayer(id,'shadow')
+ const item=add('AI · '+info.name,null,50,metal,root+id)
+ Object.assign(item,{layerId:id,metal,shadow,shade:true,personal:info.personal})
+ item.btn.title='Nano Banana 3 · 4K 分层'
+ return item
+}
+async function updateTask(){
+ const job=await progress(localStore)
+ active=job.state==='idle'?null:job
+ const phase=job.phase==='fit'?'佩戴':'拆层'
+ $('ai').textContent=active?'继续 · '+phase:'✧　AI 多图层试戴 · 4K'
+ $('forget').hidden=!active;$('forget').disabled=busy
+ $('recover').hidden=job.state!=='uncertain'
+ $('submit').disabled=busy||job.state==='failed'
+ $('submit').textContent=busy?'处理中…':active?'继续任务':'确认生成并拆层'
+ $('consent').textContent=active?
+  (job.state==='failed'?'生成失败，请核对 Kie 记录。':job.state==='uncertain'?'提交结果未知，请填写 Kie 中对应的'+phase+'任务号，避免重复扣费。':'正在处理'+job.name+'。继续查询已提交的任务，佩戴完成后会自动提交拆层。'):
+  '将当前颈部照片和'+(reference?'框选的项链图':'所选单条项链参考图')+'发送到 Kie。Nano Banana 3 先生成 4K 佩戴图，再拆成底图、阴影和项链。两次调用分别计费，三层保存在本机。'
+}
+async function begin(ref=null){
+ if(!busy)reference=ref
+ try{await updateTask()}catch{return tip('无法读取本机任务，请检查浏览器存储权限')}
+ if(!active&&!reference&&!current)return tip('请先选择一条项链')
  if(!busy)$('state').textContent=''
- updateTask();$('generate').showModal()
+ $('generate').showModal()
 }
-$('forget').onclick=()=>{
- if(confirm('清除本机任务编号？已提交的生成不会取消。')){setTask('');$('generate').close()}
+$('ai').onclick=()=>begin()
+$('aiAdd').onclick=()=>{
+ const ref=crop(source,box,1600,true)
+ $('upload').close();begin(ref)
 }
-async function request(data,key){
- data.set('mode','necklace');data.set('key',key)
- const response=await service('/api/try-on',{method:'POST',headers:{'x-hamido':'studio'},body:data})
- const res=await response.json()
- if(!response.ok)throw Error(res.error)
- return res
+$('forget').onclick=async()=>{
+ if(!confirm('清除本机进度和未完成的图层？已提交的任务不会取消。'))return
+ try{await advance(localStore,remote,'',{discard:true});$('generate').close();await updateTask()}
+ catch(e){$('state').textContent=e.message}
+}
+async function prepare(){
+ const focus=current
+ const name=reference?'我的项链':focus.name.replace(/^AI · /,'')
+ const description=reference?'necklace matching the cropped product':descriptions[focus.style]||'necklace matching the reference'
+ background()
+ const target=blob(photo,'image/jpeg')
+ if(!reference)paint(focus)
+ const ref=blob(reference||photo,'image/jpeg')
+ render()
+ return {name,description,personal:base!==model,target:await target,reference:await ref}
 }
 $('submit').onclick=async()=>{
  const key=$('token').value.trim()
  if(!key)return $('state').textContent='请输入 Kie API Key'
  if(busy)return
- $('token').value='';busy=true;updateTask()
+ busy=true;$('submit').disabled=true;$('forget').disabled=true;$('token').value=''
  try{
-  if(!task){
-   $('state').textContent='正在准备照片…'
-   const data=new FormData()
-   data.set('op','create');data.set('ids',String(worn.size))
-   const ref=blob(photo,'image/jpeg')
-   background();const target=blob(photo,'image/jpeg');render()
-   data.set('reference',await ref,'necklaces.jpg');data.set('target',await target,'portrait.jpg')
-   $('state').textContent='正在上传并提交…'
-   setTask((await request(data,key)).task)
-  }
-  for(let i=0;i<60;i++){
-   $('state').textContent='生成中，可关闭后继续查询。'
-   const data=new FormData();data.set('op','status');data.set('task',task)
-   const res=await request(data,key)
-   if(res.state==='fail'){setTask('');throw Error(res.error)}
-   if(res.state==='success'){
-    if(!$('generate').open)return
-    setTask('');$('generate').close();result(res.url);return
+  $('state').textContent=active?'正在读取任务…':'正在上传颈部和项链参考图…'
+  const start=active?null:await prepare()
+  const recover=$('recover').value.trim()
+  for(let i=0;i<160;i++){
+   const job=await advance(localStore,remote,key,{start:i===0?start:null,recover,checkLayer})
+   if(job.state==='ready'){
+    const item=await install(job.id)
+    if($('generate').open){
+     $('generate').close()
+     if(start&&!reference&&current)worn.delete(current)
+     choose(item);$('rail').scrollLeft=0
+     tip('三层已保存，可在调整位置中查看')
+    }else{sync();tip('已保存至项链列表')}
+    return
    }
-   await new Promise(r=>setTimeout(r,4000))
+   if(job.state==='failed')throw Error('任务失败，请核对 Kie 记录。')
+   $('state').textContent=job.phase==='fit'?'1 / 3　生成 4K 佩戴图…':job.state==='saving'?'3 / 3　保存图层 '+job.saved+' / 3':'2 / 3　拆分底图、阴影和项链…'
+   if(!$('generate').open)return
+   if(job.state!=='saving')await new Promise(r=>setTimeout(r,4000))
    if(!$('generate').open)return
   }
-  $('state').textContent='仍在生成，请稍后继续查询。'
+  $('state').textContent='任务仍在处理，可以稍后继续。'
  }catch(err){$('state').textContent=err.message}
- finally{busy=false;updateTask()}
+ finally{busy=false;await updateTask()}
 }
-$('generate').onclose=()=>{$('token').value=''}
-updateTask()
+$('generate').onclose=()=>{$('token').value='';$('recover').value=''}
+$('shade').onclick=()=>{current.shade=!current.shade;controls()}
+$('plate').onclick=async()=>{
+ try{
+  const plate=await readLayer(current.layerId,'base')
+  base=plate;$('restore').hidden=false;$('edit').close();render();tip('已使用这条项链的 AI 底图')
+ }catch(e){alert(e.message)}
+}
+$('full').onclick=async()=>{
+ try{
+  const id=current.layerId
+  const {body}=await localStore.get(root+id+'/metal')
+  result(URL.createObjectURL(new Blob([body],{type:'image/png'})))
+ }catch(e){alert('读取项链图层失败')}
+}
+try{
+ const legacy=localStorage.getItem('daijian.neck.task')
+ if(legacy&&/^[\w-]{1,150}$/.test(legacy)&&(await progress(localStore)).state==='idle'){
+  $('legacy').hidden=false
+  $('legacy').onclick=async()=>{
+   try{
+    const data=new FormData()
+    data.set('key',$('token').value.trim());data.set('op','status');data.set('task',legacy)
+    const r=await (await service('/api/try-on',{method:'POST',headers:{'x-hamido':'studio'},body:data})).json()
+    if(r.state==='success'){localStorage.removeItem('daijian.neck.task');$('legacy').hidden=true;result(r.url)}
+    else $('state').textContent=r.error||'旧任务仍在生成'
+   }catch(e){$('state').textContent=e.message}
+  }
+ }
+ await updateTask()
+}catch{tip('本机存储不可用')}
 model.src='model.webp'
 try{await model.decode()}catch{tip('模特图片未加载，请重试或更换照片')}
 const first=add('月光珍珠','gold',58)
@@ -246,6 +328,10 @@ try{
  for(const {key} of objects){
   const saved=await localStore.get(key)
   if(saved)add('我的项链',null,50,await decode(new Blob([saved.body],{type:'image/png'})),key)
+ }
+ const layers=await localStore.list({prefix:root})
+ for(const {key} of layers.objects.filter(r=>r.key.endsWith('/meta'))){
+  try{const restored=await install(key.slice(root.length,-5));if(!restored.personal&&current===first&&base===model)choose(restored)}catch{tip('一组本机图层无法读取')}
  }
  sync()
 }catch{tip('未能读取本机项链，请检查存储权限')}
