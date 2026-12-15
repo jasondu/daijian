@@ -2,7 +2,7 @@
 
 在移动浏览器上预览和搭配手饰。滑动切换五个动态镜头，进入试戴页后可以叠戴戒指和腕饰、切换光线、放大细节，并导出 PNG。
 
-[动态主页](https://jasondu.github.io/daijian/) · [手饰试戴](https://jasondu.github.io/daijian/try-on/) · [拆分图层](https://jasondu.github.io/daijian/layers/) · [4K 原图](https://jasondu.github.io/daijian/studio-4k/)
+[动态主页](https://jasondu.github.io/daijian/) · [项链试戴](https://daijian.wxa.net.cn/necklace/) · [手饰试戴](https://jasondu.github.io/daijian/try-on/) · [拆分图层](https://jasondu.github.io/daijian/layers/) · [4K 原图](https://jasondu.github.io/daijian/studio-4k/)
 
 ## 在手机上使用
 
@@ -32,3 +32,7 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory docs
 - `docs/studio.js`、`docs/wardrobe.js` 和 `docs/jewels.js` 处理搭配、手饰上传和导出。
 - `docs/services.js` 将页面操作分发给 `docs/lib/` 下的模型和任务处理模块。`docs/local-store.js` 负责本机存储和跨标签页的条件写入。
 - GitHub Pages 发布目录为 `docs/` 的内容。可将该目录发布到 `gh-pages` 分支根目录，或在仓库 Settings → Pages 直接选择 `main` 分支的 `/docs`。
+
+## 项链试戴
+
+打开 `docs/necklace/`，选择单戴或叠戴，拖动项链或调整链长、位置、大小和角度。上传颈部照片时请让锁骨位于中央，预览会居中裁成方形。上传项链建议用纯色底或透明底正面图，框选可见链段，调节去底强度。自定义项链保存到浏览器 IndexedDB，个人照片仅供当前页面使用。导出 PNG 在本机完成。AI 试戴会在确认后发送颈部照片和搭配图，按 Nano Banana 3 4K 提交，支持恢复任务编号继续查询。
