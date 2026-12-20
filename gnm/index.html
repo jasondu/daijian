@@ -1,0 +1,97 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>GNM / 面部捕捉</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#0d1012;color:#eff4f5;font:14px system-ui;max-width:600px;height:100dvh;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom));gap:10px}
+header,nav,footer{display:flex;align-items:center;gap:6px}header{height:36px;justify-content:space-between}strong{font-size:19px;letter-spacing:-.7px}small,label,#fps{font:11px monospace;letter-spacing:1px;color:#b1bfd0}#fps{color:#b6facd}
+main{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}section{position:relative;overflow:hidden;border-radius:22px;background:#191d20;flex:4;isolation:isolate}#out{flex:6;background:radial-gradient(ellipse at 50% 44%,#495359,#1a2025 73%)}video,canvas{position:absolute;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);inset:0}label{position:absolute;left:14px;top:14px;background:#12181bc9;border-radius:8px;padding:6px 9px;z-index:2}#state{position:absolute;right:14px;top:18px;color:white;text-shadow:0 1px 4px black;font-size:12px;z-index:2}
+#hint{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;color:#bfc9ce;font-size:12px;background:radial-gradient(#49525a44 1px,transparent 1px) 0 0/16px 16px}#hint:before{content:'';width:48px;height:62px;border:1px dashed #91ab9c;border-radius:50% 50% 48% 48%}button{border:none;color:#bac5cc;background:transparent;font:inherit;border-radius:14px;min-height:44px;flex:1}nav{padding:4px;background:#191d20;border-radius:18px}button.on{background:#374145;color:white}#start{background:#b6facd;color:#10271b;font-weight:650;height:50px;font-size:16px}#dots{background:#202629;flex:.54}#dots.on{color:#b6facd}aside{text-align:center;color:#98a6ad;font-size:12px}main.mix{position:relative}.mix #out{position:absolute;inset:0;background:none;pointer-events:none}.mix #out label{display:none}#msg{position:absolute;inset:45% 10% auto;text-align:center;z-index:3}
+</style>
+<header><strong>GNM <span style="font-weight:300">Head</span></strong><span id="fps">加载中</span></header>
+<main><section id="input"><video muted playsinline></video><canvas id="points"></canvas><div id="hint">开启前置摄像头，同步你的表情</div><label>01 / CAMERA</label><span id="state">未开启</span></section>
+<section id="out"><label>02 / GNM</label><div id="msg">正在加载 3D 头模…</div></section></main>
+<nav><button class="on">白模</button><button>线框</button><button>叠加</button></nav>
+<footer><button id="start" disabled>开启摄像头</button><button id="dots">关键点 · 关</button></footer>
+<aside>通用头模 · 画面仅在本机处理</aside>
+<script>
+const $=s=>document.querySelector(s),v=$('video'),out=$('#out'),btn=$('#start'),dots=$('#dots'),state=$('#state'),pts=$('#points'),ctx=pts.getContext('2d'),msg=$('#msg')
+const script=src=>new Promise((ok,no)=>{let t=document.createElement('script');t.onload=ok;t.onerror=()=>no(Error(src));t.src=src;document.head.append(t)})
+let mode=0,stream,tracker,last=-1,frames=0,tracks=0,time=0,active=false,live=false
+const base='https://google.github.io/GNM/head/assets/'
+Promise.all([script(base+'model/gnm_data.js'),script(base+'sec5_widget.js'),script('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js')]).then(init).catch(e=>{console.error(e);msg.textContent='头模加载失败，请检查网络或 WebGL 后点此重试';msg.onclick=()=>location.reload()})
+function init(){
+const T=THREE,model=new GNMSec5Demo.GNMSolver(GNM_DATA),g=new T.BufferGeometry(),pos=new T.BufferAttribute(model.templateVertices.slice(),3)
+g.setAttribute('position',pos);g.setIndex(new T.BufferAttribute(model.triangles||GNMSec5Demo.unpackModelData(GNM_DATA).triangles,1))
+const r=new T.WebGLRenderer({alpha:true,antialias:true}),scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.01,10),mat=new T.MeshStandardMaterial({color:0xe2e5e3,roughness:.72}),head=new T.Mesh(g,mat),pivot=new T.Group()
+cam.position.z=2;head.position.set(0,-.303,-.099);pivot.add(head);scene.add(pivot,new T.HemisphereLight(0xe4f2ff,0x826553,1.55))
+function light(c,i,x,y,z){let l=new T.DirectionalLight(c,i);l.position.set(x,y,z);scene.add(l)}
+light(0xfff4df,2.25,-3,5,4);light(0xacead9,3,2,2,-3)
+out.append(r.domElement);r.setPixelRatio(Math.min(devicePixelRatio,1.7))
+let w,h,marks,expr=new Float32Array(21),rot=new T.Quaternion(),origin=new T.Vector3(),enabled=false
+new ResizeObserver(()=>{w=out.clientWidth;h=out.clientHeight;if(w&&h){r.setSize(w,h,false);cam.left=-w/2;cam.right=w/2;cam.top=h/2;cam.bottom=-h/2;cam.updateProjectionMatrix()}}).observe(out)
+function deform(b){
+let e=new Float32Array(21)
+for(let [i,s] of [[0,'Left'],[5,'Right']]){
+let blink=b['eyeBlink'+s]||0,brow=(b.browInnerUp||0)+(b['browOuterUp'+s]||0)-(b['browDown'+s]||0)
+e[i]=-3*blink+1.15*brow;e[i+1]=-2*blink-1.1*brow
+}
+let j=b.jawOpen||0,m=((b.mouthSmileLeft||0)+(b.mouthSmileRight||0))/2,p=b.mouthPucker||0
+e[10]=-2.9*j+.55*m;e[11]=.95*j-2.3*m+1.65*p;e[12]=1.7*((b.mouthLeft||0)-(b.mouthRight||0));e[13]=-.65*j-.8*m;e[14]=-m
+for(let i=0;i<15;i++)expr[i]+=.65*(e[i]-expr[i])
+pos.array.set(model.evaluate(null,expr,null,null));pos.needsUpdate=true;g.computeVertexNormals()
+}
+function draw(){
+ctx.clearRect(0,0,pts.width,pts.height)
+if(enabled&&marks){ctx.fillStyle='#a3ffca';for(let a of marks){ctx.beginPath();ctx.arc(a.x*pts.width,a.y*pts.height,1.7,0,7);ctx.fill()}}
+}
+function track(t){
+let f=tracker.detectForVideo(v,t);tracks++;marks=f.faceLandmarks[0];draw()
+state.textContent=marks?'● 追踪中':'请正对镜头'
+if(!marks)return
+rot.setFromRotationMatrix(new T.Matrix4().fromArray(f.facialTransformationMatrixes[0].data))
+deform(Object.fromEntries(f.faceBlendshapes[0].categories.map(c=>[c.categoryName,c.score])))
+}
+function tick(t){
+if(live&&v.readyState>=2&&last!==v.currentTime){last=v.currentTime;try{track(t)}catch(e){console.error(e);stop('追踪异常，请重试')}}
+if(!live){rot.setFromEuler(new T.Euler(.04,.34*Math.sin(t/1600),0));if(frames%2===0)deform({jawOpen:.12+.1*Math.sin(t/500),mouthSmileLeft:.32,mouthSmileRight:.32})}
+pivot.quaternion.slerp(rot,.65)
+pivot.visible=mode!==2||!!marks
+if(w&&h){
+let k=Math.min(h/.31,w/.27)
+origin.set(0,.047*k,0)
+if(mode===2&&marks){
+let a=marks[468],b=marks[473],W=v.videoWidth,H=v.videoHeight,s=Math.max(w/W,h/H)
+let d=new T.Vector3(1,0,0).applyQuaternion(pivot.quaternion)
+k=s*Math.hypot((a.x-b.x)*W,(a.y-b.y)*H)/(.062*Math.max(.55,Math.hypot(d.x,d.y)))
+origin.set(((a.x+b.x)/2-.5)*W*s,(.5-(a.y+b.y)/2)*H*s,0)
+}
+pivot.scale.setScalar(k);pivot.position.copy(origin);cam.position.z=k;cam.far=k*3;cam.updateProjectionMatrix();r.render(scene,cam);frames++
+}
+if(t-time>=1000){$('#fps').textContent='渲染 '+Math.round(frames*1000/(t-time))+' · 追踪 '+Math.round(tracks*1000/(t-time))+' FPS';time=t;frames=tracks=0}
+requestAnimationFrame(tick)
+}
+function change(i){
+mode=i;document.querySelectorAll('nav button').forEach((el,j)=>el.classList.toggle('on',i===j))
+$('main').classList.toggle('mix',i===2);mat.wireframe=i===1;mat.transparent=i===2;mat.opacity=i===2?.52:1;mat.needsUpdate=true
+}
+document.querySelectorAll('nav button').forEach((el,i)=>el.onclick=()=>{if(i===2&&!live){state.textContent='叠加需开启摄像头';return}change(i)})
+dots.onclick=()=>{enabled=!enabled;dots.classList.toggle('on',enabled);dots.textContent='关键点 · '+(enabled?'开':'关');draw()}
+function stop(note){
+live=active=false;stream?.getTracks().forEach(x=>x.stop());v.srcObject=null;marks=null;draw();last=-1;state.textContent=note;$('#hint').style.display='';btn.textContent='开启摄像头';if(mode===2)change(0)
+}
+async function load(){
+let url='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304'
+let {FaceLandmarker,FilesetResolver}=await import(url+'/vision_bundle.mjs')
+return FaceLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(url+'/wasm'),{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},runningMode:'VIDEO',outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true,numFaces:1})
+}
+btn.onclick=async()=>{
+if(active)return stop('已关闭')
+active=true;btn.disabled=true;state.textContent='请求相机权限'
+try{
+stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false})
+if(!active)return stop('已关闭')
+v.srcObject=stream;await v.play();pts.width=v.videoWidth;pts.height=v.videoHeight;$('#hint').style.display='none';state.textContent='加载追踪模型…';btn.disabled=false;btn.textContent='关闭摄像头'
+tracker??=await load();if(active)live=true
+}catch(e){console.error(e);stop(stream&&v.srcObject?'模型加载失败，请检查网络':'请用 Safari 或 Chrome 允许相机访问')}finally{btn.disabled=false}
+}
+window.addEventListener('pagehide',()=>stop('已关闭'));deform({});tick(performance.now());msg.textContent='';btn.disabled=false
+}
+</script></html>
