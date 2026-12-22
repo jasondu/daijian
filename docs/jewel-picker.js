@@ -1,6 +1,6 @@
 import {clamp,detect,crop} from './jewel-image.js';
 
-export function photoPicker(canvas,choices,method,onPick){
+export function photoPicker(canvas,choices,method,onPick,kind='手饰'){
  let im,regions=[],pick=0,grab,clean=0,badges=[];
  const g=canvas.getContext('2d');
  const draw=()=>{
@@ -36,7 +36,7 @@ export function photoPicker(canvas,choices,method,onPick){
  }
  function set(list,ai=false){
   regions=list;
-  method.textContent=ai?'AI 找到 '+list.length+' 件手饰':list.length>1?'轻点选择其中一件':'框选一件手饰';
+  method.textContent=ai?'AI 找到 '+list.length+' 件'+kind:list.length>1?'轻点选择其中一件':'框选一件'+kind;
   choices.replaceChildren();
   if(list.length>1)list.forEach((r,i)=>{
    const btn=document.createElement('button');
@@ -57,7 +57,7 @@ export function photoPicker(canvas,choices,method,onPick){
   return {x:clamp((e.clientX-b.left)/b.width),y:clamp((e.clientY-b.top)/b.height),u:22/b.width,v:22/b.height}
  };
  canvas.onpointerdown=e=>{
-  if(!e.isPrimary||!im)return;
+  if(!e.isPrimary||e.button!==0||!im)return;
   const {x,y,u,v}=pos(e);
   const hitNumber=badges.findIndex(([a,b],i)=>i!==pick&&Math.hypot((a-x)/u,(b-y)/v)<.65);
   if(hitNumber>=0){select(hitNumber);return}

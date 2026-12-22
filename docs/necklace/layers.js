@@ -2,12 +2,14 @@ import {provider,upload,URL_CREATE,URL_QUERY,Problem,secureURI} from '../lib/try
 import {models} from '../lib/jewel-models.js'
 import {getJob,replace,fetchImage,publicState} from '../lib/masters.js'
 
+import {validArea} from './placement.js'
+
 export const path='neck-layer/current'
 export const root='neck-layer/items/'
 const valid=id=>typeof id==='string'&&/^[\w-]{1,150}$/.test(id)
-export function fitInput(target,ref,description){
- return {image_input:[target,ref],aspect_ratio:'auto',resolution:'4K',output_format:'png',
- prompt:'Edit the FIRST square portrait. Fit exactly ONE '+description+' on the neck. Use image 2 only as a design and placement reference. Match the visible necklace including exact metal, clasp visibility, stones, links, pendant, drop length and proportions. Drape around the sides of the neck behind hair and over collarbones, with realistic soft contact shadows. Keep the portrait, skin texture, lighting, identity, background and framing unchanged. Do not copy the reference background, lettering or other jewelry.'}
+export function fitInput(target,ref,description,mask){
+ return {image_input:[target,ref],mask_url:mask,aspect_ratio:'auto',resolution:'4K',output_format:'png',
+ prompt:'Edit only within the WHITE mask area of the FIRST square portrait. Keep all unmasked pixels unchanged. Fit exactly ONE '+description+' on the neck. Use image 2 only as a design and placement reference. Match the visible necklace including exact metal, clasp visibility, stones, links, pendant, drop length and proportions. Drape around the sides of the neck behind hair and over collarbones, with realistic soft contact shadows. Keep the portrait, skin texture, lighting, identity, background and framing unchanged. Do not copy the reference background, lettering or other jewelry.'}
 }
 export function splitInput(image_url){
  return {image_url,resolution:'4K',layer_prompts:[
@@ -47,8 +49,9 @@ export async function advance(store,remote,key,{start,recover,discard,checkLayer
  }
  if(state==='idle'){
   if(!start)throw Error('请重新选择项链。')
-  const [target,ref]=await Promise.all([start.target,start.reference].map(f=>upload(remote,key,f)))
-  return submit('fit',fitInput(target,ref,start.description),{id:crypto.randomUUID(),name:start.name,personal:start.personal})
+  if(!validArea(start.area)||!(start.mask instanceof Blob)||start.mask.type!=='image/png')throw Error('请重新确认项链佩戴区域。')
+  const [target,ref,mask]=await Promise.all([start.target,start.reference,start.mask].map(f=>upload(remote,key,f)))
+  return submit('fit',fitInput(target,ref,start.description,mask),{area:start.area,id:crypto.randomUUID(),name:start.name,personal:start.personal})
  }
  if(state==='starting')throw Error('任务已在提交，请稍后继续查询。')
  if(state==='uncertain'){
@@ -63,7 +66,7 @@ export async function advance(store,remote,key,{start,recover,discard,checkLayer
  if(info.state!=='success')return job
  const urls=(typeof info.resultJson==='string'?JSON.parse(info.resultJson):info.resultJson)?.resultUrls
  if(!Array.isArray(urls)||!secureURI(urls[0]))throw Error('未收到完整结果，请继续查询。')
- if(job.phase==='fit')return submit('split',splitInput(urls[0]),{id:job.id,name:job.name,personal:job.personal,fit:job.task})
+ if(job.phase==='fit')return submit('split',splitInput(urls[0]),{id:job.id,area:job.area,name:job.name,personal:job.personal,fit:job.task})
  if(urls.length!==3||!urls.every(secureURI))throw Error('拆层结果不完整，需底图、阴影和项链三张图。')
  const prefix=root+job.id+'/'
  const keys=['base','shadow','metal']
@@ -71,7 +74,7 @@ export async function advance(store,remote,key,{start,recover,discard,checkLayer
  const {png,width,height}=await fetchImage(remote,urls[n],n===0)
  if(width<3840||width>4608||width!==height||(job.width&&job.width!==width))throw Error('图层尺寸不匹配，请核对 4K 结果。')
  if(n&&![3,4,6].includes(new Uint8Array(await png.slice(25,26).arrayBuffer())[0]))throw Error('项链或阴影缺少透明通道。')
- await checkLayer(png,keys[n])
+ await checkLayer(png,keys[n],job.area)
  await store.put(prefix+keys[n],png)
  if(n<2)return write({...job,state:'saving',width,saved:n+1})
  await store.put(prefix+'meta',JSON.stringify({name:job.name,width,personal:job.personal}))
