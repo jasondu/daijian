@@ -1,32 +1,52 @@
 <!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><title>项链试戴 · 戴见 DAIJIAN</title>
-<link rel="stylesheet" href="../studio.css"><link rel="stylesheet" href="neck.css">
-<script type="module" src="neck.js?v=layers1"></script></head><body>
+<link rel="stylesheet" href="../studio.css"><link rel="stylesheet" href="neck.css?v=studio2">
+<script type="module" src="neck.js?v=studio2"></script></head><body>
 <main>
-<header><a class="icon" href="../" aria-label="返回首页"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></a><span class="brand">DAIJIAN</span>
-<button class="icon" id="tone" aria-label="切换光线"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></header>
-<div id="stage"><canvas id="photo" width="1254" height="1254" aria-label="项链佩戴效果"></canvas>
-<div class="bar"><button id="portrait">更换照片</button><button id="restore" hidden>恢复模特</button><button id="zoomIn" aria-label="放大查看"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M6 10h8M10 6v8"/></svg></button></div></div>
-<section id="panel">
+<div id="stage">
+<header><a class="icon" href="../" aria-label="返回首页"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></a><span class="brand" lang="en">DAIJIAN</span>
+<button class="icon" id="tone" aria-label="切换到夜景"><svg class="moon" viewBox="0 0 24 24"><path d="M20 14A9 9 0 0 1 10 4a9 9 0 1 0 10 10Z"/></svg><svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></header>
+<canvas id="photo" tabindex="0" width="1254" height="1254" aria-label="项链佩戴效果，可拖动项链或用方向键微调"></canvas>
+<div class="bar"><button id="portrait">更换照片</button><button id="restore" hidden>恢复模特</button><button id="zoomIn" aria-pressed="false" aria-label="放大查看"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M6 10h8"/><path class="plus" d="M10 6v8"/></svg></button></div></div>
+<section id="panel" aria-label="项链搭配">
+<div id="selection">
 <div class="summary"><h2>项链试戴</h2><a href="../try-on/">手饰试戴 ›</a></div>
-<div class="categories"><nav><button id="single" aria-pressed="true">单戴</button><button id="multi" aria-pressed="false">叠戴</button></nav><button id="clear">全部摘下</button></div>
-<div id="rail"><button id="add"><span class="tile"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg></span>添加项链</button></div>
-<div class="adjust"><label for="length">链长</label><input id="length" type="range" min="0" max="100"><button id="adjust">调整位置</button></div>
-<div class="actions"><button class="primary" id="ai">✧　AI 多图层试戴 · 4K</button><button id="save" aria-label="保存搭配图"><svg viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M4 15v5h16v-5"/></svg></button></div></section>
-</main>
-<input hidden id="file" type="file" accept="image/*"><input hidden id="person" type="file" accept="image/*">
-<dialog id="upload"><div class="summary"><h2>添加项链</h2><button data-close>关闭</button></div>
-<p>建议用纯色背景正面图。拖动框选项链，闭合链圈可框选下半段。</p><canvas id="source"></canvas>
-<label>去底强度<input id="cut" type="range" min="0" max="140" value="28"></label>
-<canvas id="sample" width="600" height="210"></canvas><p id="warning"></p>
-<div class="actions"><button id="resetCrop">重新框选</button><button class="primary" id="join">快速试戴</button></div><div class="actions"><button class="primary" id="aiAdd">AI 佩戴并拆层 · 4K</button></div></dialog>
-<dialog id="edit"><div class="summary"><select id="chosen" aria-label="调整的项链"></select><button data-close>完成</button></div>
+<div class="categories"><nav aria-label="佩戴方式"><button id="single" aria-pressed="true">单戴</button><button id="multi" aria-pressed="false">叠戴</button></nav><button id="clear">全部摘下</button></div>
+<div id="rail" role="group" aria-label="选择项链"><button id="add"><span class="tile"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg></span>添加项链</button></div>
+<div class="adjust"><label for="length">链长</label><input id="length" type="range" min="0" max="100"><button id="adjust" aria-controls="edit">调整位置 <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></div>
+<div class="actions"><button class="primary" id="ai">✧　AI 多图层试戴 · 4K</button><button id="save" aria-label="保存搭配图"><svg viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M4 15v5h16v-5"/></svg></button></div></div>
+<section id="edit" aria-label="调整位置" hidden><div class="summary"><select id="chosen" aria-label="调整的项链"></select><button id="done">完成</button></div>
 <label>左右<input type="range" id="x" min="-450" max="450"></label><label>上下<input type="range" id="y" min="-720" max="600"></label>
 <label>大小<input type="range" id="scale" min="20" max="210"></label><label>旋转<input type="range" id="angle" min="-90" max="90"></label>
-<div class="summary" id="layerTools" hidden><button id="plate">使用 AI 底图</button><button id="shade">隐藏阴影</button><button id="full">导出项链层</button></div><div class="summary"><button id="reset">还原</button><button id="remove">摘下</button><button id="erase">删除本机项链</button></div></dialog>
-<dialog id="generate"><div class="summary"><h2>AI 项链试戴</h2><button data-close>关闭</button></div>
-<p id="consent"></p><input type="password" id="token" placeholder="Kie API Key" autocomplete="off">
-<input id="recover" placeholder="Kie 任务编号" hidden><button id="legacy" hidden>查询旧版单图任务</button><p id="state" role="status"></p><div class="actions"><button id="forget" hidden>结束查询</button><button id="submit" class="primary">确认生成</button></div></dialog>
-<dialog id="result"><div class="summary"><h2>试戴效果</h2><button data-close>关闭</button></div><img alt="项链搭配图" id="output"><a class="primary" id="download" target="_blank" rel="noopener">保存图片</a></dialog>
+<div class="summary" id="layerTools" hidden><button id="plate">使用 AI 底图</button><button id="shade">隐藏阴影</button><button id="full">导出项链层</button></div><div class="summary"><button id="clean">擦除杂边</button><button id="reset">还原</button><button id="remove">摘下</button><button id="erase">删除本机项链</button></div></section>
+</section>
+</main>
+<input hidden id="file" type="file" accept="image/*"><input hidden id="person" type="file" accept="image/*">
+<dialog id="upload" aria-label="添加项链"><div class="summary"><h2>添加项链</h2><button data-close>关闭</button></div>
+<div class="summary"><p id="method"></p><button id="scan">✧ AI 识别项链</button></div>
+<div id="choices" role="group" aria-label="识别结果"></div><canvas id="source"></canvas>
+<label>去底强度<input id="cut" type="range" min="0" max="140" value="28"></label>
+<canvas id="sample" width="600" height="210"></canvas><p id="warning" role="status"></p>
+<label class="field">名称<input id="name" maxlength="8" placeholder="我的项链"></label>
+<div class="actions"><button id="resetCrop">重新框选</button><button class="primary" id="join">快速试戴</button></div><div class="actions"><button class="primary" id="aiAdd">AI 佩戴并拆层 · 4K</button></div></dialog>
+<dialog id="scanSheet" aria-label="识别项链">
+<div class="summary"><h2>AI 识别项链</h2><button data-close>关闭</button></div>
+<p>将整张商品图发送到 Kie，由 DeepSeek V4.1 Flash 识别最多 12 条项链。确认后消耗账户额度，也可返回手动框选。</p>
+<input type="password" id="scanToken" placeholder="Kie API Key" aria-label="识别用 Kie API Key" autocomplete="off">
+<p id="scanState" role="status"></p>
+<div class="actions"><button class="primary" id="confirmScan">确认识别</button></div>
+</dialog>
+<dialog id="cleanSheet" aria-label="擦除杂边">
+<div class="summary"><h2>擦除杂边</h2><button data-close>取消</button></div>
+<p>在透明图层上涂抹，保留要佩戴的部分。</p>
+<canvas id="brush" aria-label="饰品擦除画布"></canvas>
+<label>笔刷大小<input id="radius" type="range" min="4" max="52" value="18"></label>
+<div class="actions"><button id="undo">撤销</button><button id="cleanReset">恢复原图</button><button class="primary" id="cleanSave">保存修改</button></div>
+<p id="cleanState" role="status"></p>
+</dialog>
+<dialog id="generate" aria-label="AI 项链试戴"><div class="summary"><h2>AI 项链试戴</h2><button data-close>关闭</button></div>
+<canvas id="area" width="360" height="360" aria-label="佩戴区域预览"></canvas><p id="consent"></p><input type="password" id="token" aria-label="Kie API Key" placeholder="Kie API Key" autocomplete="off">
+<input id="recover" aria-label="Kie 任务编号" placeholder="Kie 任务编号" hidden><button id="legacy" hidden>查询旧版单图任务</button><p id="state" role="status"></p><div class="actions"><button id="forget" hidden>结束查询</button><button id="submit" class="primary">确认生成</button></div></dialog>
+<dialog id="result" aria-label="试戴效果"><div class="summary"><h2>试戴效果</h2><button data-close>关闭</button></div><p role="status" id="exportStatus"></p><img alt="项链搭配图" id="output"><a class="primary" id="download" target="_blank" rel="noopener">保存图片</a></dialog>
 <div role="status" id="tip"></div></body></html>

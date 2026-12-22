@@ -1,53 +1,86 @@
 import {drawChain} from './chain.js'
-import {canvas,decode,crop,cutLocal,blob,clamp} from '../jewel-image.js'
+import {canvas,decode,crop,blob,clamp} from '../jewel-image.js'
 import {localStore} from '../local-store.js'
 import {remote,service} from '../services.js?v=neck-layers'
-import {advance,progress,root,removeLayers} from './layers.js'
+import {advance,progress,root,removeLayers} from './layers.js?v=neck2'
+import {maskFor} from './placement.js'
+import {size,background,paint,areaFor,corrected,bounds,evening,exportPNG} from './composition.js'
+import {initUpload,initBrush} from './upload.js'
 const $=id=>document.getElementById(id)
 const model=new Image(),photo=$('photo'),g=photo.getContext('2d')
-const size=1254,layer=canvas(size,size),ctx=layer.getContext('2d')
+const lookKey='daijian.neck.look.v1'
 const entries=[],worn=new Set()
-let base=model,current,stack=false,zoom=false,timer
+let base=model,plateId,portraitFile,current,stack=false,zoom=false,timer,hydrating=true,persistTimer
 function tip(msg){
  $('tip').textContent=msg;$('tip').classList.add('on')
  clearTimeout(timer);timer=setTimeout(()=>$('tip').classList.remove('on'),2500)
 }
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close())
-function background(){
- const w=base.width,h=base.height,s=Math.min(w,h)
- g.fillStyle='#f4e6d3';g.fillRect(0,0,size,size)
- g.drawImage(base,(w-s)/2,(h-s)/2,s,s,0,0,size,size)
+const stable=a=>a.key||a.style
+const correctionKey=a=>'neck-edits/'+stable(a)
+function persist(){
+ if(hydrating)return
+ clearTimeout(persistTimer)
+ try{
+  const poses=Object.fromEntries(entries.map(a=>[stable(a),{x:a.x,y:a.y,angle:a.angle,scale:a.scale,length:a.length,shade:a.shade}]))
+  localStorage.setItem(lookKey,JSON.stringify({poses,stack,worn:[...worn].map(stable),focus:current&&stable(current),night:document.body.classList.contains('night')}))
+ }catch{tip('无法保存搭配，请检查本机存储空间')}
 }
-function paint(item){
- if(item.layerId){
-  g.save()
-  g.translate(627+item.x,485+item.y)
-  g.rotate(item.angle*Math.PI/180)
-  g.scale(item.scale/100,item.scale/100)
-  g.translate(-627,-485+(item.length-50)*3)
-  if(item.shade)g.drawImage(item.shadow,0,0)
-  g.drawImage(item.metal,0,0);g.restore()
-  return
- }
- ctx.clearRect(0,0,size,size);drawChain(ctx,item)
- g.save();g.shadowColor='#3e170997';g.shadowOffsetY=6;g.shadowOffsetX=2;g.shadowBlur=6
- g.drawImage(layer,0,0);g.restore()
+function applyLines(item,lines){
+ item.lines=lines
+ item.clean=lines.length?corrected(item.image,lines):null
+ item.cleanShadow=item.shadow&&lines.length?corrected(item.shadow,lines):null
+ if(item.image)thumbnail(item)
 }
+const clean=initBrush(async(item,lines)=>{
+ const key=correctionKey(item)
+ if(lines.length)await localStore.put(key,JSON.stringify(lines))
+ else await localStore.delete(key)
+ applyLines(item,lines);render()
+})
+$('clean').onclick=()=>clean(current)
 function render(){
  if(!base.width)return
- background()
- for(const item of worn)paint(item)
- if(document.body.classList.contains('night')){
-  g.fillStyle='#39153655';g.fillRect(0,0,size,size)
+ background(g,base)
+ const night=document.body.classList.contains('night')
+ for(const item of worn)paint(g,item,night)
+ if(night)evening(g)
+ clearTimeout(persistTimer);persistTimer=setTimeout(persist,180)
+}
+window.addEventListener('pagehide',persist)
+function restoreLook(){
+ let look
+ try{look=JSON.parse(localStorage.getItem(lookKey))}catch{}
+ if(!look?.poses||!Array.isArray(look.worn))return
+ const lookup=new Map(entries.map(a=>[stable(a),a]))
+ for(const [id,item] of lookup){
+  const pose=look.poses[id]
+  if(!pose)continue
+  for(const name of [...knobs,'length']){
+   if(Number.isFinite(pose[name]))item[name]=clamp(pose[name],+$(name).min,+$(name).max)
+  }
+  if(item.layerId)item.shade=pose.shade!==false
  }
+ stack=!!look.stack
+ worn.clear()
+ for(const id of look.worn){
+  const a=lookup.get(id)
+  if(a)worn.add(a)
+ }
+ const focus=lookup.get(look.focus)
+ current=worn.has(focus)?focus:[...worn].at(-1)
+ document.body.classList.toggle('night',!!look.night)
+ $('tone').setAttribute('aria-label',look.night?'切换到日光':'切换到夜景')
 }
 function sync(){
  for(const a of entries)a.btn.setAttribute('aria-pressed',worn.has(a))
  $('single').setAttribute('aria-pressed',!stack);$('multi').setAttribute('aria-pressed',stack)
  $('length').value=current?.length??50
- for(const key of ['adjust','length','clear','save'])$(key).disabled=!current
+ for(const key of ['adjust','length','clear'])$(key).disabled=!current
+ $('save').disabled=!current||exporting
  $('clear').textContent=worn.size?'全部摘下 · '+worn.size:'全部摘下'
  $('erase').hidden=!current?.key
+ $('clean').hidden=!current?.image
  render()
 }
 function choose(item){
@@ -57,19 +90,26 @@ function choose(item){
 function drop(item){
  worn.delete(item);current=[...worn].at(-1);sync()
 }
+function thumbnail(item){
+ const {thumb}=item,c=thumb.getContext('2d'),image=item.clean||item.image
+ c.clearRect(0,0,thumb.width,thumb.height)
+ if(image){
+  const b=item.bounds||{x:0,y:0,w:1,h:1}
+  const w=image.width*b.w,h=image.height*b.h,s=Math.min(340/w,296/h)
+  c.drawImage(image,b.x*image.width,b.y*image.height,w,h,(360-w*s)/2,(312-h*s)/2,w*s,h*s)
+ }else{
+  c.save();c.scale(360/620,312/540);c.translate(-317,-435);drawChain(c,item,true);c.restore()
+ }
+}
 function add(name,style,length,image,key){
  const defaults={x:0,y:0,angle:0,scale:100,length}
- const btn=document.createElement('button'),item={name,style,image,key,defaults,btn,...defaults}
+ const btn=document.createElement('button'),thumb=canvas(360,312)
+ const item={name,style,image,key,defaults,btn,thumb,...defaults}
  entries.push(item)
  const tile=document.createElement('span');tile.className='tile'
- const thumb=canvas(620,540),c=thumb.getContext('2d')
- if(image){
-  const s=Math.min(590/image.width,500/image.height)
-  c.drawImage(image,(620-image.width*s)/2,(540-image.height*s)/2,image.width*s,image.height*s)
- }else{
-  c.translate(-317,-435);drawChain(c,item,true)
- }
- tile.append(thumb);btn.append(tile,name)
+ thumbnail(item)
+ const label=document.createElement('span');label.className='name';label.textContent=name
+ tile.append(thumb);btn.append(tile,label);btn.title=name
  btn.onclick=()=>worn.has(item)?drop(item):choose(item)
  if(key)$('add').after(btn);else $('rail').append(btn)
  return item
@@ -78,22 +118,39 @@ $('multi').onclick=()=>{stack=true;sync()}
 $('single').onclick=()=>{stack=false;current?choose(current):sync()}
 $('clear').onclick=()=>{worn.clear();current=null;sync()}
 $('length').oninput=e=>{current.length=+e.target.value;render()}
-$('tone').onclick=()=>{document.body.classList.toggle('night');render()}
+$('tone').onclick=()=>{
+ const night=document.body.classList.toggle('night')
+ $('tone').setAttribute('aria-label',night?'切换到日光':'切换到夜景');render()
+}
 $('zoomIn').onclick=()=>{
  zoom=!zoom;photo.style.transform=zoom?'scale(1.65)':'none';photo.style.transformOrigin='50% 60%'
- $('zoomIn').ariaLabel=zoom?'缩小查看':'放大查看'
+ $('zoomIn').setAttribute('aria-pressed',zoom)
+ $('zoomIn').setAttribute('aria-label',zoom?'缩小查看':'放大查看')
+}
+function move(x,y){
+ current.x=clamp(x,-450,450)
+ current.y=clamp(y,-720,600)
+ if(!$('edit').hidden){$('x').value=current.x;$('y').value=current.y}
+ render()
 }
 let start
 photo.onpointerdown=e=>{
- if(!current||!e.isPrimary)return
+ if(!current||!e.isPrimary||e.button!==0)return
  photo.setPointerCapture(e.pointerId)
- start={x:e.clientX,y:e.clientY,a:current.x,b:current.y}
+ start={id:e.pointerId,item:current,x:e.clientX,y:e.clientY,a:current.x,b:current.y}
 }
 photo.onpointermove=e=>{
- if(!start||!current||!photo.hasPointerCapture(e.pointerId))return
+ if(start?.id!==e.pointerId||current!==start.item||!photo.hasPointerCapture(e.pointerId))return
  const r=photo.getBoundingClientRect(),f=size/Math.max(r.width,r.height)
- current.x=clamp(start.a+(e.clientX-start.x)*f,-450,450)
- current.y=clamp(start.b+(e.clientY-start.y)*f,-720,600);render()
+ move(start.a+(e.clientX-start.x)*f,start.b+(e.clientY-start.y)*f)
+}
+photo.onlostpointercapture=e=>{if(start?.id===e.pointerId)start=null}
+photo.onkeydown=e=>{
+ const delta={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key]
+ if(!current||!delta||e.altKey||e.metaKey||e.ctrlKey)return
+ e.preventDefault()
+ const step=e.shiftKey?10:1
+ move(current.x+delta[0]*step,current.y+delta[1]*step)
 }
 const knobs=['x','y','scale','angle']
 function controls(){
@@ -104,112 +161,99 @@ function controls(){
  sync()
 }
 knobs.forEach(k=>$(k).oninput=e=>{current[k]=+e.target.value;render()})
+function editing(open){
+ $('selection').classList.toggle('inactive',open)
+ $('edit').hidden=!open
+ $('panel').scrollTop=0
+ $(open?'chosen':current?'adjust':'add').focus({preventScroll:true})
+}
 $('adjust').onclick=()=>{
  $('chosen').replaceChildren(...[...worn].map(a=>new Option(a.name,entries.indexOf(a))))
- controls();$('edit').showModal()
+ controls();editing(true)
 }
+$('done').onclick=()=>editing(false)
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!$('edit').hidden&&!document.querySelector('dialog[open]'))editing(false)
+})
 $('chosen').onchange=e=>{current=entries[e.target.value];controls()}
 $('reset').onclick=()=>{Object.assign(current,current.defaults);controls()}
-$('remove').onclick=()=>{$('edit').close();drop(current)}
+$('remove').onclick=()=>{drop(current);editing(false)}
 $('erase').onclick=async()=>{
  const item=current
  if(!item.key||!confirm('从本机删除这条项链？'))return
- try{if(item.layerId)await removeLayers(localStore,item.layerId);else await localStore.delete(item.key)}catch{alert('本机删除失败');return}
- item.btn.remove();entries.splice(entries.indexOf(item),1);$('edit').close();drop(item)
+ try{await localStore.delete(correctionKey(item));if(item.layerId)await removeLayers(localStore,item.layerId);else await localStore.delete(item.key)}catch{alert('本机删除失败');return}
+ if(item.layerId&&item.layerId===plateId)$('restore').click()
+ item.btn.remove();entries.splice(entries.indexOf(item),1);drop(item);editing(false)
 }
 $('portrait').onclick=()=>$('person').click()
 $('person').onchange=async e=>{
  const f=e.target.files[0];e.target.value=''
  if(!f)return
  try{
-  base=crop(await decode(f),undefined,2200,true);$('restore').hidden=false
+  base=crop(await decode(f),undefined,2200,true);portraitFile=f;plateId=null;$('restore').hidden=false
   render();tip('拖动项链对准颈部，点调整位置微调大小')
  }catch(err){tip(err.message)}
 }
-$('restore').onclick=()=>{base=model;$('restore').hidden=true;render()}
-let source,box,cut,anchor
-const surface=$('source')
-$('add').onclick=()=>$('file').click()
-$('file').onchange=async e=>{
- const f=e.target.files[0];e.target.value=''
- if(!f)return
- try{
-  source=crop(await decode(f),undefined,1600)
-  surface.width=source.width;surface.height=source.height
-  $('cut').value=28;$('resetCrop').click();$('upload').showModal()
- }catch(err){tip(err.message)}
-}
-function outline(){
- const c=surface.getContext('2d'),w=surface.width,h=surface.height
- c.clearRect(0,0,w,h);c.drawImage(source,0,0)
- c.fillStyle='#190f0a77';c.beginPath();c.rect(0,0,w,h);c.rect(box.x*w,box.y*h,box.w*w,box.h*h);c.fill('evenodd')
- c.strokeStyle='#fff';c.lineWidth=w/150;c.strokeRect(box.x*w,box.y*h,box.w*w,box.h*h)
-}
-function preview(){
- outline();const c=$('sample').getContext('2d');c.clearRect(0,0,600,210)
- try{
-  cut=cutLocal(source,box,+$('cut').value)
-  const s=Math.min(580/cut.width,200/cut.height)
-  c.drawImage(cut,(600-cut.width*s)/2,(210-cut.height*s)/2,cut.width*s,cut.height*s)
-  $('warning').textContent=''
- }catch(err){cut=null;$('warning').textContent=err.message}
- $('join').disabled=!cut
-}
-$('resetCrop').onclick=()=>{box={x:0,y:0,w:1,h:1};preview()}
-$('cut').onchange=preview
-function xy(e){const r=surface.getBoundingClientRect();return [clamp((e.clientX-r.left)/r.width),clamp((e.clientY-r.top)/r.height)]}
-surface.onpointerdown=e=>{anchor=xy(e);surface.setPointerCapture(e.pointerId)}
-surface.onpointermove=e=>{
- if(!surface.hasPointerCapture(e.pointerId))return
- const [x,y]=xy(e),[a,b]=anchor
- if(Math.abs(a-x)<.03||Math.abs(b-y)<.03)return
- box={x:Math.min(a,x),y:Math.min(b,y),w:Math.abs(a-x),h:Math.abs(b-y)};outline()
-}
-surface.onpointerup=surface.onpointercancel=preview
-$('join').onclick=async()=>{
- $('join').disabled=true
- const key='necklaces/'+crypto.randomUUID(),piece=cut
- try{
-  await localStore.put(key,await blob(piece))
-  const item=add('我的项链',null,50,piece,key)
-  choose(item);$('upload').close();$('rail').scrollLeft=0;tip('已保存至本机，可拖动调整')
- }catch{$('warning').textContent='保存失败，请检查浏览器空间后重试。'}
- finally{$('join').disabled=false}
-}
-function result(url){
+$('restore').onclick=()=>{base=model;plateId=portraitFile=null;$('restore').hidden=true;render()}
+initUpload({tip,begin,join(name,piece,key){
+ const item=add(name,null,50,piece,key)
+ choose(item);$('rail').scrollLeft=0;$('panel').scrollTop=0
+}})
+function result(url,status=''){
+ $('exportStatus').textContent=status
+ $('output').hidden=$('download').hidden=false
  $('output').src=url;$('download').href=url
  $('download').textContent=url.startsWith('blob:')?'保存图片':'打开高清原图'
  if(url.startsWith('blob:'))$('download').download='daijian-necklace.png'
  else $('download').removeAttribute('download')
+ if(!$('result').open)$('result').showModal()
+}
+$('result').onclose=()=>{
+ if($('output').src.startsWith('blob:'))URL.revokeObjectURL($('output').src)
+ $('output').removeAttribute('src');$('download').removeAttribute('href')
+}
+let exporting=false
+$('save').onclick=async()=>{
+ if(exporting||!worn.size)return
+ exporting=true;$('save').disabled=true
+ $('exportStatus').textContent='正在合成 4096 × 4096 搭配图…'
+ $('output').hidden=$('download').hidden=true
  $('result').showModal()
+ const snapshot={base,plate:plateId,file:portraitFile,items:[...worn].map(a=>({...a})),night:document.body.classList.contains('night'),read:readOriginal}
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+ try{
+  const file=await exportPNG(snapshot)
+  if($('result').open)result(URL.createObjectURL(file),'4096 × 4096 PNG · 可长按图片保存')
+ }catch(e){$('exportStatus').textContent='4K 导出失败，'+e.message}
+ finally{exporting=false;$('save').disabled=!current}
 }
-$('result').onclose=()=>{if($('output').src.startsWith('blob:'))URL.revokeObjectURL($('output').src)}
-$('save').onclick=async()=>{try{result(URL.createObjectURL(await blob(photo)))}catch(e){tip(e.message)}}
 let busy=false,active=null,reference=null
-const descriptions={gold:'fine yellow gold chain with one round ivory pearl pendant',pearl:'short strand of small ivory pearls',jade:'yellow gold chain with a round emerald pendant',diamond:'white gold necklace with a single diamond solitaire'}
-async function checkLayer(file,part){
+const descriptions={gold:'fine yellow gold chain with one round ivory pearl pendant',pearl:'short strand of small ivory pearls',jade:'yellow gold chain with an oval emerald pendant and diamond halo',diamond:'white gold necklace with a single diamond solitaire'}
+async function checkLayer(file,part,area){
  const im=await decode(file)
- if(part==='base')return
- const c=canvas(256,256),p=c.getContext('2d')
- p.drawImage(im,0,0,256,256)
- const d=p.getImageData(0,0,256,256).data
- let clear=0,ink=0
- for(let i=3;i<d.length;i+=4){if(d[i]<6)clear++;if(d[i]>12)ink++}
- if(clear<32768||ink<10)throw Error('图层为空或背景不透明，请检查 Kie 结果。')
+ try{if(part!=='base')bounds(im,part,area)}finally{im.removeAttribute('src')}
 }
-async function readLayer(id,part,limit=size){
+async function readOriginal(id,part){
  const record=await localStore.get(root+id+'/'+part)
  if(!record)throw Error('未找到本机图层。')
- const im=await decode(new Blob([record.body]))
- return crop(im,undefined,limit)
+ const file=new Blob([record.body])
+ if(typeof createImageBitmap==='function'){
+  try{return await createImageBitmap(file)}catch{}
+ }
+ return decode(file)
+}
+async function readLayer(id,part){
+ const im=await readOriginal(id,part)
+ try{return crop(im,undefined,size)}finally{im.close?.()}
 }
 async function install(id){
  const found=entries.find(a=>a.layerId===id)
  if(found)return found
  const info=await (await localStore.get(root+id+'/meta')).json()
  const metal=await readLayer(id,'metal'),shadow=await readLayer(id,'shadow')
+ const box=bounds(metal)
  const item=add('AI · '+info.name,null,50,metal,root+id)
- Object.assign(item,{layerId:id,metal,shadow,shade:true,personal:info.personal})
+ Object.assign(item,{layerId:id,bounds:box,shadow,shade:true,personal:info.personal});thumbnail(item)
  item.btn.title='Nano Banana 3 · 4K 分层'
  return item
 }
@@ -224,20 +268,28 @@ async function updateTask(){
  $('submit').textContent=busy?'处理中…':active?'继续任务':'确认生成并拆层'
  $('consent').textContent=active?
   (job.state==='failed'?'生成失败，请核对 Kie 记录。':job.state==='uncertain'?'提交结果未知，请填写 Kie 中对应的'+phase+'任务号，避免重复扣费。':'正在处理'+job.name+'。继续查询已提交的任务，佩戴完成后会自动提交拆层。'):
-  '将当前颈部照片和'+(reference?'框选的项链图':'所选单条项链参考图')+'发送到 Kie。Nano Banana 3 先生成 4K 佩戴图，再拆成底图、阴影和项链。两次调用分别计费，三层保存在本机。'
+  '亮框为可编辑区域。将位置蒙版、当前颈部照片和'+(reference?'框选的项链图':'所选单条项链参考图')+'发送到 Kie。Nano Banana 3 先生成 4K 佩戴图，再拆成底图、阴影和项链。两次调用分别计费，三层保存在本机。'
 }
 async function begin(ref=null){
  if(!busy)reference=ref
  try{await updateTask()}catch{return tip('无法读取本机任务，请检查浏览器存储权限')}
  if(!active&&!reference&&!current)return tip('请先选择一条项链')
+ $('area').hidden=!!active
+ if(!active){
+  try{
+   const a=areaFor(reference?null:current),c=$('area'),p=c.getContext('2d')
+   p.save();p.scale(c.width/size,c.height/size);background(p,base)
+   if(!reference)paint(p,current)
+   p.restore()
+   p.fillStyle='#160d0999';p.beginPath();p.rect(0,0,c.width,c.height)
+   p.rect(a.x*c.width,a.y*c.height,a.w*c.width,a.h*c.height);p.fill('evenodd')
+   p.strokeStyle='#fff';p.lineWidth=3;p.strokeRect(a.x*c.width,a.y*c.height,a.w*c.width,a.h*c.height)
+  }catch(e){return tip(e.message)}
+ }
  if(!busy)$('state').textContent=''
  $('generate').showModal()
 }
 $('ai').onclick=()=>begin()
-$('aiAdd').onclick=()=>{
- const ref=crop(source,box,1600,true)
- $('upload').close();begin(ref)
-}
 $('forget').onclick=async()=>{
  if(!confirm('清除本机进度和未完成的图层？已提交的任务不会取消。'))return
  try{await advance(localStore,remote,'',{discard:true});$('generate').close();await updateTask()}
@@ -245,14 +297,15 @@ $('forget').onclick=async()=>{
 }
 async function prepare(){
  const focus=current
- const name=reference?'我的项链':focus.name.replace(/^AI · /,'')
+ const name=reference?reference.name:focus.name.replace(/^AI · /,'')
  const description=reference?'necklace matching the cropped product':descriptions[focus.style]||'necklace matching the reference'
- background()
- const target=blob(photo,'image/jpeg')
- if(!reference)paint(focus)
- const ref=blob(reference||photo,'image/jpeg')
- render()
- return {name,description,personal:base!==model,target:await target,reference:await ref}
+ const area=areaFor(reference?null:focus),targetCanvas=canvas(size,size),p=targetCanvas.getContext('2d')
+ background(p,base)
+ const target=await blob(targetCanvas,'image/jpeg')
+ if(!reference)paint(p,focus)
+ const ref=blob(reference?.image||targetCanvas,'image/jpeg')
+ const mask=await blob(maskFor(area,size))
+ return {name,description,area,mask,personal:base!==model,target,reference:await ref}
 }
 $('submit').onclick=async()=>{
  const key=$('token').value.trim()
@@ -289,8 +342,9 @@ $('generate').onclose=()=>{$('token').value='';$('recover').value=''}
 $('shade').onclick=()=>{current.shade=!current.shade;controls()}
 $('plate').onclick=async()=>{
  try{
-  const plate=await readLayer(current.layerId,'base')
-  base=plate;$('restore').hidden=false;$('edit').close();render();tip('已使用这条项链的 AI 底图')
+  const id=current.layerId,plate=await readLayer(id,'base')
+  if(current?.layerId!==id)return
+  base=plate;plateId=id;portraitFile=null;$('restore').hidden=false;editing(false);render();tip('已使用这条项链的 AI 底图')
  }catch(e){alert(e.message)}
 }
 $('full').onclick=async()=>{
@@ -316,22 +370,41 @@ try{
  }
  await updateTask()
 }catch{tip('本机存储不可用')}
+const collection=new Image()
+collection.src='collection.webp'
 model.src='model.webp'
 try{await model.decode()}catch{tip('模特图片未加载，请重试或更换照片')}
-const first=add('月光珍珠','gold',58)
-add('细珠颈链','pearl',9)
-add('祖母绿','jade',77)
-add('银色星钻','diamond',42)
+try{await collection.decode()}catch{tip('项链素材加载失败，已切换到简易预览')}
+const presets=[['月光珍珠','gold',58],['细珠颈链','pearl',9],['祖母绿','jade',77],['银色星钻','diamond',42]]
+for(const [n,[name,style,length]] of presets.entries()){
+ let piece
+ if(collection.naturalWidth){
+  const half=collection.naturalWidth/2
+  piece=canvas(half,half)
+  piece.getContext('2d').drawImage(collection,-(n%2)*half,-Math.floor(n/2)*half)
+  const box=bounds(piece)
+  piece=crop(piece,box)
+ }
+ add(name,style,length,piece)
+}
+const first=entries[0]
 choose(first)
 try{
  const {objects}=await localStore.list({prefix:'necklaces/'})
  for(const {key} of objects){
   const saved=await localStore.get(key)
-  if(saved)add('我的项链',null,50,await decode(new Blob([saved.body],{type:'image/png'})),key)
+  if(saved)add(saved.customMetadata?.name||'我的项链',null,50,await decode(new Blob([saved.body],{type:'image/png'})),key)
  }
  const layers=await localStore.list({prefix:root})
  for(const {key} of layers.objects.filter(r=>r.key.endsWith('/meta'))){
   try{const restored=await install(key.slice(root.length,-5));if(!restored.personal&&current===first&&base===model)choose(restored)}catch{tip('一组本机图层无法读取')}
  }
- sync()
+ const fixes=await localStore.list({prefix:'neck-edits/'})
+ const byId=new Map(entries.map(a=>[correctionKey(a),a]))
+ for(const {key} of fixes.objects){
+  const item=byId.get(key)
+  if(item?.image)try{applyLines(item,await (await localStore.get(key)).json())}catch{tip('一组擦除记录无法读取')}
+ }
+ restoreLook()
 }catch{tip('未能读取本机项链，请检查存储权限')}
+finally{hydrating=false;sync()}
